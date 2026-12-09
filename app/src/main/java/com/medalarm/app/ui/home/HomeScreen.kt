@@ -11,6 +11,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -43,9 +44,11 @@ import androidx.compose.material.icons.outlined.RemoveCircle
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Snooze
+import androidx.compose.material.icons.outlined.Today
 import androidx.compose.material.icons.outlined.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -83,8 +86,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -211,35 +216,58 @@ fun HomeScreen(
             if (state.medications.isEmpty()) {
                 EmptyState(onAdd = { showAddTypeChooser = true })
             } else {
-                DayHeader(
-                    selectedDate = state.selectedDate,
-                    doses = state.doses,
-                    filter = state.filter,
-                    hasRoutines = state.hasRoutines,
-                    onPrev = { viewModel.shiftDay(-1) },
-                    onNext = { viewModel.shiftDay(1) },
-                    onJumpToday = { viewModel.jumpToToday() }
-                )
-                ItemFilterRow(
-                    selected = state.filter,
-                    onSelect = viewModel::setFilter,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
-                )
-                DoseList(
-                    medications = state.medications,
-                    doses = state.doses,
-                    routineStreaks = state.routineStreaks,
-                    filter = state.filter,
-                    hasRoutines = state.hasRoutines,
-                    hasMedications = state.hasMedications,
-                    swipeRightAction = state.swipeRightAction,
-                    swipeLeftAction = state.swipeLeftAction,
-                    onSwipeAction = onSwipeAction,
-                    onDoseClick = { actionDose = it },
-                    onOpenMedication = onOpenMedication,
-                    onQuickAddRoutine = { showRoutineTemplates = true },
-                    onQuickAddMedication = { onAddMedication(false) }
-                )
+                // Swiping left/right on free space (header, gaps, below the list) changes
+                // the day. Dose cards consume their own horizontal drags, so a swipe that
+                // starts on a card never reaches this detector.
+                val swipeThresholdPx = with(LocalDensity.current) { DAY_SWIPE_THRESHOLD.toPx() }
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .pointerInput(swipeThresholdPx) {
+                            var totalDx = 0f
+                            detectHorizontalDragGestures(
+                                onDragStart = { totalDx = 0f },
+                                onDragEnd = {
+                                    val delta = swipeDayDelta(totalDx, swipeThresholdPx)
+                                    if (delta != 0) viewModel.shiftDay(delta)
+                                },
+                                onHorizontalDrag = { change, dragAmount ->
+                                    change.consume()
+                                    totalDx += dragAmount
+                                }
+                            )
+                        }
+                ) {
+                    DayHeader(
+                        selectedDate = state.selectedDate,
+                        doses = state.doses,
+                        filter = state.filter,
+                        hasRoutines = state.hasRoutines,
+                        onPrev = { viewModel.shiftDay(-1) },
+                        onNext = { viewModel.shiftDay(1) },
+                        onJumpToday = { viewModel.jumpToToday() }
+                    )
+                    ItemFilterRow(
+                        selected = state.filter,
+                        onSelect = viewModel::setFilter,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                    )
+                    DoseList(
+                        medications = state.medications,
+                        doses = state.doses,
+                        routineStreaks = state.routineStreaks,
+                        filter = state.filter,
+                        hasRoutines = state.hasRoutines,
+                        hasMedications = state.hasMedications,
+                        swipeRightAction = state.swipeRightAction,
+                        swipeLeftAction = state.swipeLeftAction,
+                        onSwipeAction = onSwipeAction,
+                        onDoseClick = { actionDose = it },
+                        onOpenMedication = onOpenMedication,
+                        onQuickAddRoutine = { showRoutineTemplates = true },
+                        onQuickAddMedication = { onAddMedication(false) }
+                    )
+                }
             }
         }
     }
@@ -427,13 +455,21 @@ private fun DayHeader(
                         style = MaterialTheme.typography.titleLarge,
                         color = MaterialTheme.colorScheme.onSurface
                     )
-                    if (!isToday) {
+                    dayHeaderSubtitleDate(selectedDate, today)?.let { date ->
                         Text(
-                            selectedDate.format(DATE_FMT_LONG),
+                            date.format(DATE_FMT_LONG),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                    }
+                    if (!isToday) {
                         TextButton(onClick = onJumpToday) {
+                            Icon(
+                                Icons.Outlined.Today,
+                                contentDescription = null,
+                                modifier = Modifier.size(ButtonDefaults.IconSize)
+                            )
+                            Spacer(Modifier.width(ButtonDefaults.IconSpacing))
                             Text(stringResource(R.string.home_jump_today))
                         }
                     }
@@ -583,7 +619,11 @@ private fun SwipeableDoseCard(
     val leftEnabled = actionable && swipeLeftAction != SwipeAction.NONE
 
     if (!rightEnabled && !leftEnabled) {
-        DoseCard(dose, medication, routineStreak, isNextDue, onClick, onLongClick)
+        // Not swipeable, but still swallow horizontal drags so a swipe on a card
+        // never changes the day (day swipe is for free space only).
+        Box(Modifier.pointerInput(Unit) { detectHorizontalDragGestures { change, _ -> change.consume() } }) {
+            DoseCard(dose, medication, routineStreak, isNextDue, onClick, onLongClick)
+        }
         return
     }
 
@@ -993,6 +1033,21 @@ private val SwipeSkipGray = Color(0xFF67737E)
 
 private val TIME_FMT: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
 private val DATE_FMT_LONG: DateTimeFormatter = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
+
+/** Date line under the day title: only for Yesterday/Tomorrow, whose title is a word.
+ *  Other non-today days already show the date as the title, so no repeat. */
+internal fun dayHeaderSubtitleDate(selected: LocalDate, today: LocalDate): LocalDate? =
+    if (selected == today.minusDays(1) || selected == today.plusDays(1)) selected else null
+
+private val DAY_SWIPE_THRESHOLD = 64.dp
+
+/** Day step for a finished horizontal swipe: left (negative dx) = next day,
+ *  right = previous day, shorter than the threshold = no change. */
+internal fun swipeDayDelta(totalDx: Float, thresholdPx: Float): Int = when {
+    totalDx <= -thresholdPx -> 1
+    totalDx >= thresholdPx -> -1
+    else -> 0
+}
 
 private fun formatTime(dose: DoseLog): String =
     dose.scheduledAt.atZone(ZoneId.systemDefault()).toLocalTime().format(TIME_FMT)
