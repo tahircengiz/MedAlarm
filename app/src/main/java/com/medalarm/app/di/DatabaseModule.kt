@@ -27,8 +27,7 @@ object DatabaseModule {
         MedAlarmDatabase.DB_NAME
     )
         .addMigrations(MedAlarmDatabase.MIGRATION_1_2, MedAlarmDatabase.MIGRATION_2_3)
-        // Pre-1.0: destructive migration is fine. Removed before first public release.
-        .fallbackToDestructiveMigration()
+        // Explicit migrations only — never silently wipe user medication/dose history.
         .build()
 
     @Provides fun provideMedicationDao(db: MedAlarmDatabase): MedicationDao = db.medicationDao()
