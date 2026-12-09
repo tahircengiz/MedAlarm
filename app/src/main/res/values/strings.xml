@@ -62,7 +62,8 @@
     <string name="settings_language_en">English</string>
 
     <string name="add_med_color">Accent color</string>
-    <string name="settings_notification_sound">Notification sound &amp; vibration</string>
+    <string name="settings_notification_sound">Medication notification sound &amp; vibration</string>
+    <string name="settings_routine_notification_sound">Routine notification sound &amp; vibration</string>
     <string name="settings_notification_sound_hint">Opens system settings for the medication reminder channel.</string>
     <string name="settings_version_beta">Beta</string>
 
@@ -85,14 +86,18 @@
 
     <!-- Notification actions -->
     <string name="action_taken">Taken</string>
+    <string name="action_done">Done</string>
     <string name="action_snooze">Snooze</string>
     <string name="action_skip">Skip</string>
     <string name="dose_action_undo">Undo</string>
     <string name="dose_action_open_med">Open medication</string>
+    <string name="dose_action_open_routine">Open routine</string>
 
     <!-- Notification channels -->
     <string name="channel_medication_alarm_name">Medication reminders</string>
     <string name="channel_medication_alarm_description">High-priority reminders to take your medication.</string>
+    <string name="channel_routine_reminder_name">Daily routines</string>
+    <string name="channel_routine_reminder_description">Gentle reminders for daily wellness habits like water and exercise.</string>
     <string name="channel_low_stock_name">Low stock warnings</string>
     <string name="channel_low_stock_description">Reminds you when a medication is about to run out.</string>
     <string name="channel_system_health_name">System health</string>
@@ -121,16 +126,20 @@
 
     <!-- Home -->
     <string name="home_title">Today</string>
-    <string name="home_empty_title">No medications yet</string>
-    <string name="home_empty_body">Add your first medication to start receiving reminders.</string>
+    <string name="home_empty_title">No reminders yet</string>
+    <string name="home_empty_body">Add your first medication or daily routine to start receiving reminders.</string>
     <string name="home_add_first">Add medication</string>
+    <string name="home_add_new">Add new</string>
     <string name="home_action_add">Add</string>
     <string name="home_action_history">History</string>
     <string name="home_action_stock">Stock</string>
     <string name="home_action_settings">Settings</string>
     <string name="home_critical_banner">MedAlarm cannot deliver reminders right now — tap to fix.</string>
-    <string name="home_no_doses_today">No doses scheduled for today.</string>
-    <string name="home_no_doses_day">No doses scheduled for this day.</string>
+    <string name="home_no_doses_today">No reminders scheduled for today.</string>
+    <string name="home_no_doses_day">No reminders scheduled for this day.</string>
+    <string name="home_no_routines_yet">No daily routines yet. Add water, exercise, or any habit you want to build.</string>
+    <string name="home_no_routines_day">No routines scheduled for this day.</string>
+    <string name="home_no_meds_yet">No medications added yet.</string>
     <string name="home_today">Today</string>
     <string name="home_tomorrow">Tomorrow</string>
     <string name="home_yesterday">Yesterday</string>
@@ -140,9 +149,19 @@
     <!-- %1$d = taken, %2$d = total scheduled for the day -->
     <string name="home_progress">%1$d of %2$d doses taken</string>
     <string name="home_progress_done">All doses taken — well done!</string>
+    <string name="home_progress_all">%1$d of %2$d completed</string>
+    <string name="home_progress_done_all">Everything done for today — well done!</string>
+    <string name="home_progress_routines">%1$d of %2$d routines done</string>
+    <string name="home_progress_done_routines">All routines done — great job!</string>
     <string name="home_swipe_taken_msg">%1$s marked as taken</string>
+    <string name="home_swipe_done_msg">%1$s marked as done</string>
     <string name="home_swipe_snoozed_msg">%1$s snoozed</string>
     <string name="home_swipe_skipped_msg">%1$s skipped</string>
+
+    <!-- Shared filter chips -->
+    <string name="filter_all">All</string>
+    <string name="filter_medications">Medications</string>
+    <string name="filter_routines">Routines</string>
 
     <!-- Common -->
     <string name="cancel">Cancel</string>
@@ -159,10 +178,63 @@
     <string name="add_med_time">Time</string>
 
     <!-- Add type chooser -->
-    <string name="add_type_title">How will it be used?</string>
-    <string name="add_type_subtitle">Will this medication be taken regularly, or just once?</string>
-    <string name="add_type_regular">Regular use</string>
-    <string name="add_type_one_time">One time only</string>
+    <string name="add_type_title">What would you like to add?</string>
+    <string name="add_type_subtitle">Add a medication or a daily wellness routine.</string>
+    <string name="add_type_regular">Regular medication</string>
+    <string name="add_type_regular_hint">Every day or on selected days</string>
+    <string name="add_type_one_time">One-time medication</string>
+    <string name="add_type_one_time_hint">Just a single day and time</string>
+    <string name="add_type_routine">Daily routine</string>
+    <string name="add_type_routine_hint">Water, exercise, walk, stretch…</string>
+
+    <!-- Routines & wellness templates -->
+    <string name="add_routine_title">New routine</string>
+    <string name="routine_edit_title">Edit routine</string>
+    <string name="routine_detail_title">Routine</string>
+    <string name="add_routine_name_hint">e.g. Drink water, Morning walk</string>
+    <string name="add_routine_icon">Icon</string>
+    <string name="add_routine_section_goal">Goal or note (optional)</string>
+    <string name="add_routine_notes_hint">e.g. 1 glass of water, 20 min walk</string>
+    <string name="routine_subtitle_default">Daily routine</string>
+    <string name="routine_reminder_body">Time for your daily routine</string>
+    <string name="routine_delete_confirm_title">Delete routine?</string>
+    <string name="routine_delete_confirm_body">This will remove %1$s and cancel its future reminders. Past history is kept.</string>
+    <string name="routine_streak_current">%1$d-day streak</string>
+    <string name="routine_streak_none">Start your streak today</string>
+    <string name="routine_streak_best">Best: %1$d days</string>
+    <string name="routine_streak_short">%1$dd</string>
+
+    <string name="routine_template_title">Choose a routine</string>
+    <string name="routine_template_subtitle">Start with a preset or create your own. You can edit times and details on the next screen.</string>
+    <string name="routine_tpl_water_title">Drink water</string>
+    <string name="routine_tpl_water_subtitle">Every 2 hours · 09:00–21:00</string>
+    <string name="routine_tpl_water_note">1 glass of water</string>
+    <string name="routine_tpl_exercise_title">Exercise</string>
+    <string name="routine_tpl_exercise_subtitle">Daily · 08:00</string>
+    <string name="routine_tpl_exercise_note">20 min workout</string>
+    <string name="routine_tpl_walk_title">Daily walk</string>
+    <string name="routine_tpl_walk_subtitle">Daily · 18:00</string>
+    <string name="routine_tpl_walk_note">30 min walk</string>
+    <string name="routine_tpl_stretch_title">Stretch break</string>
+    <string name="routine_tpl_stretch_subtitle">Every 3 hours · 10:00–19:00</string>
+    <string name="routine_tpl_stretch_note">5 min light stretch</string>
+    <string name="routine_tpl_meditation_title">Breathing &amp; meditation</string>
+    <string name="routine_tpl_meditation_subtitle">Evening · 21:30</string>
+    <string name="routine_tpl_meditation_note">10 min calm breathing</string>
+    <string name="routine_tpl_sleep_title">Sleep wind-down</string>
+    <string name="routine_tpl_sleep_subtitle">Night · 22:30</string>
+    <string name="routine_tpl_sleep_note">Prepare for sleep</string>
+    <string name="routine_tpl_custom_title">Custom routine</string>
+    <string name="routine_tpl_custom_subtitle">Set your own name, icon, and times</string>
+
+    <string name="routine_icon_water">Water</string>
+    <string name="routine_icon_exercise">Exercise</string>
+    <string name="routine_icon_walk">Walk</string>
+    <string name="routine_icon_stretch">Stretch</string>
+    <string name="routine_icon_meditation">Meditation</string>
+    <string name="routine_icon_sleep">Sleep</string>
+    <string name="routine_icon_nutrition">Meal</string>
+    <string name="routine_icon_wellness">Wellness</string>
     <string name="add_med_section_basics">Basics</string>
     <string name="add_med_section_schedule">Schedule</string>
     <string name="add_med_section_treatment">Treatment window</string>
@@ -214,6 +286,17 @@
     <string name="add_med_remove_schedule">Remove schedule</string>
     <string name="add_med_schedule_daily">Every day</string>
     <string name="add_med_schedule_weekly">Days of week</string>
+    <string name="add_med_schedule_interval">Every X hours</string>
+    <string name="add_med_interval_every">Repeat every</string>
+    <string name="add_med_interval_hours_chip">%1$d h</string>
+    <string name="add_med_interval_start">Start time</string>
+    <string name="add_med_interval_end">End time</string>
+    <string name="add_med_interval_limit_window">Daytime only (set end time)</string>
+    <string name="add_med_interval_range_error">End time must be after start time</string>
+    <string name="add_med_interval_preview_times">Reminder times: %1$s</string>
+    <string name="add_med_interval_preview_24h">Every %2$d hours starting at %1$s (24h)</string>
+    <string name="med_detail_interval_every">Every %1$d hours</string>
+    <string name="med_detail_interval_24h">Starting at %1$s (24h)</string>
     <string name="add_med_days">Days</string>
     <string name="add_med_at_least_one_day">Select at least one day</string>
 
@@ -247,8 +330,8 @@
     <string name="settings_about_developer">Developer</string>
 
     <!-- Medication list/detail -->
-    <string name="med_list_title">Medications</string>
-    <string name="med_list_empty">No medications yet.</string>
+    <string name="med_list_title">Medications &amp; Routines</string>
+    <string name="med_list_empty">Nothing here yet.</string>
     <string name="med_list_inactive_section">Inactive</string>
     <string name="med_detail_title">Medication</string>
     <string name="med_edit_title">Edit medication</string>
@@ -298,10 +381,11 @@
     <string name="history_range_7_days">Last 7 days</string>
     <string name="history_range_30_days">Last 30 days</string>
     <string name="history_range_90_days">Last 90 days</string>
-    <string name="history_empty">No dose history in this range.</string>
+    <string name="history_empty">No history in this range.</string>
     <!-- %1$d = taken, %2$d = total planned -->
     <string name="history_adherence">Adherence: %1$d / %2$d</string>
     <string name="history_status_taken">Taken</string>
+    <string name="history_status_done">Done</string>
     <string name="history_status_skipped">Skipped</string>
     <string name="history_status_missed">Missed</string>
     <string name="history_status_snoozed">Snoozed</string>

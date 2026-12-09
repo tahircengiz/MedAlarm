@@ -44,26 +44,48 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.medalarm.app.R
 import com.medalarm.app.domain.model.Medication
-import com.medalarm.app.ui.common.dosageText
+import com.medalarm.app.ui.common.ItemFilterRow
+import com.medalarm.app.ui.common.RoutineCatalog
 import com.medalarm.app.ui.common.rememberMedicationPhoto
 import com.medalarm.app.ui.common.resolveMedicationColor
+import com.medalarm.app.ui.common.subtitleText
 
 @Composable
 fun MedicationListScreen(
     onBack: () -> Unit,
     onOpenMedication: (Long) -> Unit,
     onAddMedication: (oneTime: Boolean) -> Unit,
+    onAddRoutine: (templateKey: String?) -> Unit,
     viewModel: MedicationListViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsState()
     var showAddTypeChooser by remember { mutableStateOf(false) }
+    var showRoutineTemplates by remember { mutableStateOf(false) }
 
     if (showAddTypeChooser) {
         AddMedicationTypeDialog(
             onDismiss = { showAddTypeChooser = false },
-            onPick = { oneTime ->
+            onPickRegular = {
                 showAddTypeChooser = false
-                onAddMedication(oneTime)
+                onAddMedication(false)
+            },
+            onPickOneTime = {
+                showAddTypeChooser = false
+                onAddMedication(true)
+            },
+            onPickRoutine = {
+                showAddTypeChooser = false
+                showRoutineTemplates = true
+            }
+        )
+    }
+
+    if (showRoutineTemplates) {
+        RoutineTemplateDialog(
+            onDismiss = { showRoutineTemplates = false },
+            onPickTemplate = { templateKey ->
+                showRoutineTemplates = false
+                onAddRoutine(templateKey)
             }
         )
     }
@@ -85,42 +107,49 @@ fun MedicationListScreen(
             }
         }
     ) { padding ->
-        if (state.active.isEmpty() && state.inactive.isEmpty()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(padding),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    stringResource(R.string.med_list_empty),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        } else {
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(padding),
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                items(state.active, key = { "a-${it.id}" }) { med ->
-                    MedicationRow(med, onClick = { onOpenMedication(med.id) })
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+        ) {
+            ItemFilterRow(
+                selected = state.filter,
+                onSelect = viewModel::setFilter,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+            )
+            if (state.active.isEmpty() && state.inactive.isEmpty()) {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        stringResource(R.string.med_list_empty),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
-                if (state.inactive.isNotEmpty()) {
-                    item {
-                        Spacer(Modifier.height(16.dp))
-                        Text(
-                            stringResource(R.string.med_list_inactive_section),
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(Modifier.height(8.dp))
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(state.active, key = { "a-${it.id}" }) { med ->
+                        MedicationRow(med, onClick = { onOpenMedication(med.id) })
                     }
-                    items(state.inactive, key = { "i-${it.id}" }) { med ->
-                        MedicationRow(med, onClick = { onOpenMedication(med.id) }, muted = true)
+                    if (state.inactive.isNotEmpty()) {
+                        item {
+                            Spacer(Modifier.height(16.dp))
+                            Text(
+                                stringResource(R.string.med_list_inactive_section),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Spacer(Modifier.height(8.dp))
+                        }
+                        items(state.inactive, key = { "i-${it.id}" }) { med ->
+                            MedicationRow(med, onClick = { onOpenMedication(med.id) }, muted = true)
+                        }
                     }
                 }
             }
@@ -165,11 +194,20 @@ private fun MedicationRow(medication: Medication, onClick: () -> Unit, muted: Bo
                         contentAlignment = Alignment.Center,
                         modifier = Modifier.size(40.dp)
                     ) {
-                        Text(
-                            text = medication.name.firstOrNull()?.uppercase().orEmpty(),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = androidx.compose.ui.graphics.Color.White
-                        )
+                        if (medication.isRoutine) {
+                            Icon(
+                                RoutineCatalog.iconFor(medication),
+                                contentDescription = null,
+                                tint = androidx.compose.ui.graphics.Color.White,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        } else {
+                            Text(
+                                text = medication.name.firstOrNull()?.uppercase().orEmpty(),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = androidx.compose.ui.graphics.Color.White
+                            )
+                        }
                     }
                 }
             }
@@ -183,7 +221,7 @@ private fun MedicationRow(medication: Medication, onClick: () -> Unit, muted: Bo
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    medication.dosageText(),
+                    medication.subtitleText(),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

@@ -2,6 +2,7 @@ package com.medalarm.app.data.local.entity
 
 import androidx.room.Entity
 import androidx.room.PrimaryKey
+import com.medalarm.app.domain.model.ItemKind
 import com.medalarm.app.domain.model.MedicationUnit
 import java.time.Instant
 import java.time.LocalDate
@@ -10,6 +11,7 @@ import java.time.LocalDate
 data class MedicationEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val name: String,
+    val itemKind: ItemKind = ItemKind.MEDICATION,
     val unit: MedicationUnit,
     val dosageAmount: Float,
     val notes: String? = null,

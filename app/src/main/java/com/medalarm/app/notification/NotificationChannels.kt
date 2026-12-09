@@ -12,6 +12,9 @@ object NotificationChannels {
     /** High-importance channel for actual dose reminders. */
     const val ID_MEDICATION_ALARM = "medication_alarm"
 
+    /** Calmer default-importance channel for daily wellness routines (water, exercise, ...). */
+    const val ID_ROUTINE_REMINDER = "routine_reminder"
+
     /** Default-importance channel for stock-running-out reminders. */
     const val ID_LOW_STOCK = "low_stock"
 
@@ -42,6 +45,25 @@ object NotificationChannels {
                     android.provider.Settings.System.DEFAULT_NOTIFICATION_URI,
                     AudioAttributes.Builder()
                         .setUsage(AudioAttributes.USAGE_ALARM)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .build()
+                )
+            }
+        )
+
+        nm.createNotificationChannel(
+            NotificationChannel(
+                ID_ROUTINE_REMINDER,
+                context.getString(R.string.channel_routine_reminder_name),
+                NotificationManager.IMPORTANCE_DEFAULT
+            ).apply {
+                description = context.getString(R.string.channel_routine_reminder_description)
+                enableVibration(true)
+                setBypassDnd(false)
+                setSound(
+                    android.provider.Settings.System.DEFAULT_NOTIFICATION_URI,
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_NOTIFICATION)
                         .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                         .build()
                 )

@@ -8,6 +8,7 @@ import com.medalarm.app.R
 import com.medalarm.app.data.local.dao.DoseLogDao
 import com.medalarm.app.data.local.dao.MedicationDao
 import com.medalarm.app.domain.model.DoseStatus
+import com.medalarm.app.domain.model.ItemKind
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -42,7 +43,8 @@ class PdfReportBuilder @Inject constructor(
             val start = today.minusDays(days.toLong() - 1).atStartOfDay(zone).toInstant()
             val end = today.plusDays(1).atStartOfDay(zone).toInstant()
 
-            val meds = medicationDao.observeAll().first()
+            // Doctor report includes medications only (daily wellness routines are excluded).
+            val meds = medicationDao.observeAll().first().filter { it.itemKind == ItemKind.MEDICATION }
             val logs = doseLogDao.observeRange(start.toEpochMilli(), end.toEpochMilli()).first()
 
             val byMed = logs.groupBy { it.medicationId }

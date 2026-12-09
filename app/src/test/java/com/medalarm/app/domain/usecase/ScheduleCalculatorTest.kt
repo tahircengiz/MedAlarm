@@ -74,11 +74,12 @@ class ScheduleCalculatorTest {
 
     // ---- INTERVAL_HOURS ----
 
-    private fun interval(hours: Int, start: LocalTime) = Schedule(
+    private fun interval(hours: Int, start: LocalTime, end: LocalTime? = null) = Schedule(
         medicationId = 1,
         type = ScheduleType.INTERVAL_HOURS,
         intervalHours = hours,
-        intervalStartTime = start
+        intervalStartTime = start,
+        intervalEndTime = end
     )
 
     @Test
@@ -104,6 +105,45 @@ class ScheduleCalculatorTest {
         val now = Instant.parse("2025-01-15T21:00:00Z")
         assertThat(calc.nextFireTime(schedule, now))
             .isEqualTo(Instant.parse("2025-01-16T02:00:00Z"))
+    }
+
+    @Test
+    fun `bounded interval fires within daytime window including end time`() {
+        // 09:00–21:00 every 2h → 09, 11, 13, 15, 17, 19, 21
+        val schedule = interval(2, LocalTime.of(9, 0), LocalTime.of(21, 0))
+        assertThat(calc.nextFireTime(schedule, Instant.parse("2025-01-15T07:30:00Z")))
+            .isEqualTo(Instant.parse("2025-01-15T09:00:00Z"))
+        assertThat(calc.nextFireTime(schedule, Instant.parse("2025-01-15T13:00:00Z")))
+            .isEqualTo(Instant.parse("2025-01-15T15:00:00Z"))
+        assertThat(calc.nextFireTime(schedule, Instant.parse("2025-01-15T19:00:00Z")))
+            .isEqualTo(Instant.parse("2025-01-15T21:00:00Z"))
+    }
+
+    @Test
+    fun `bounded interval rolls to tomorrow start instead of firing overnight`() {
+        val schedule = interval(2, LocalTime.of(9, 0), LocalTime.of(21, 0))
+        assertThat(calc.nextFireTime(schedule, Instant.parse("2025-01-15T21:00:00Z")))
+            .isEqualTo(Instant.parse("2025-01-16T09:00:00Z"))
+        assertThat(calc.nextFireTime(schedule, Instant.parse("2025-01-15T23:30:00Z")))
+            .isEqualTo(Instant.parse("2025-01-16T09:00:00Z"))
+    }
+
+    @Test
+    fun `bounded interval with end before start returns null`() {
+        val schedule = interval(2, LocalTime.of(21, 0), LocalTime.of(9, 0))
+        assertThat(schedule.validate()).isNotNull()
+        assertThat(calc.nextFireTime(schedule, Instant.parse("2025-01-15T10:00:00Z"))).isNull()
+    }
+
+    @Test
+    fun `boundedIntervalTimes lists all inclusive slots in order`() {
+        val slots = Schedule.boundedIntervalTimes(2, LocalTime.of(9, 0), LocalTime.of(15, 0))
+        assertThat(slots).containsExactly(
+            LocalTime.of(9, 0),
+            LocalTime.of(11, 0),
+            LocalTime.of(13, 0),
+            LocalTime.of(15, 0)
+        ).inOrder()
     }
 
     @Test

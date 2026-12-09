@@ -25,6 +25,7 @@ data class ScheduleEntity(
     val times: List<String> = emptyList(),
     val intervalHours: Int? = null,
     val intervalStartTime: String? = null,
+    val intervalEndTime: String? = null,
     val daysOfWeekBitmask: Int = 0,
     val mealRelation: MealRelation = MealRelation.NONE
 )

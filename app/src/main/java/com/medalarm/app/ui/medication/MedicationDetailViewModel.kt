@@ -10,6 +10,8 @@ import com.medalarm.app.domain.repository.DoseLogRepository
 import com.medalarm.app.domain.repository.MedicationRepository
 import com.medalarm.app.domain.usecase.AlarmRegistrar
 import com.medalarm.app.domain.usecase.GenerateUpcomingDosesUseCase
+import com.medalarm.app.domain.usecase.StreakCalculator
+import com.medalarm.app.domain.usecase.StreakSummary
 import com.medalarm.app.ui.navigation.Routes
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
@@ -18,11 +20,14 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 import javax.inject.Inject
 
 data class MedicationDetailUiState(
     val medication: Medication? = null,
     val schedules: List<Schedule> = emptyList(),
+    val streak: StreakSummary? = null,
     val isLoading: Boolean = true
 )
 
@@ -32,6 +37,7 @@ class MedicationDetailViewModel @Inject constructor(
     private val medicationRepository: MedicationRepository,
     private val doseLogRepository: DoseLogRepository,
     private val generateUpcomingDosesUseCase: GenerateUpcomingDosesUseCase,
+    private val streakCalculator: StreakCalculator,
     private val alarmRegistrar: AlarmRegistrar,
     private val photoStore: MedicationPhotoStore
 ) : ViewModel() {
@@ -39,13 +45,28 @@ class MedicationDetailViewModel @Inject constructor(
     private val medicationId: Long =
         savedStateHandle.get<String>(Routes.MEDICATION_ID_KEY)?.toLongOrNull() ?: -1L
 
+    private val recentLogsFlow = run {
+        val zone = ZoneId.systemDefault()
+        val today = LocalDate.now(zone)
+        val start = today.minusDays(STREAK_LOOKBACK_DAYS).atStartOfDay(zone).toInstant()
+        val end = today.plusDays(1).atStartOfDay(zone).toInstant()
+        doseLogRepository.observeRangeForMedication(medicationId, start, end)
+    }
+
     val uiState: StateFlow<MedicationDetailUiState> = combine(
         medicationRepository.observe(medicationId),
-        medicationRepository.observeSchedules(medicationId)
-    ) { med, schedules ->
+        medicationRepository.observeSchedules(medicationId),
+        recentLogsFlow
+    ) { med, schedules, recentLogs ->
+        val streak = if (med?.isRoutine == true) {
+            streakCalculator.compute(recentLogs)
+        } else {
+            null
+        }
         MedicationDetailUiState(
             medication = med,
             schedules = schedules,
+            streak = streak,
             isLoading = false
         )
     }.stateIn(
@@ -113,5 +134,9 @@ class MedicationDetailViewModel @Inject constructor(
             medicationRepository.softDelete(medicationId)
             onDone()
         }
+    }
+
+    private companion object {
+        const val STREAK_LOOKBACK_DAYS = 90L
     }
 }

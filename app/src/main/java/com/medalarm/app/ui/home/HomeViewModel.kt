@@ -13,10 +13,12 @@ import com.medalarm.app.domain.usecase.MarkDoseTakenUseCase
 import com.medalarm.app.domain.usecase.RevertDoseUseCase
 import com.medalarm.app.domain.usecase.SkipDoseUseCase
 import com.medalarm.app.domain.usecase.SnoozeDoseUseCase
+import com.medalarm.app.domain.usecase.StreakCalculator
 import com.medalarm.app.notification.NotificationHelper
 import com.medalarm.app.permission.OemAutostartHelper
 import com.medalarm.app.permission.SystemHealthChecker
 import com.medalarm.app.permission.SystemHealthReport
+import com.medalarm.app.ui.common.ItemFilter
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -34,8 +36,12 @@ import javax.inject.Inject
 
 data class HomeUiState(
     val selectedDate: LocalDate = LocalDate.now(),
+    val filter: ItemFilter = ItemFilter.ALL,
     val medications: List<Medication> = emptyList(),
     val doses: List<DoseLog> = emptyList(),
+    val routineStreaks: Map<Long, Int> = emptyMap(),
+    val hasMedications: Boolean = false,
+    val hasRoutines: Boolean = false,
     val healthReport: SystemHealthReport? = null,
     val swipeRightAction: SwipeAction = SwipeAction.TAKEN,
     val swipeLeftAction: SwipeAction = SwipeAction.SNOOZE
@@ -53,34 +59,68 @@ class HomeViewModel @Inject constructor(
     private val skipDoseUseCase: SkipDoseUseCase,
     private val snoozeDoseUseCase: SnoozeDoseUseCase,
     private val revertDoseUseCase: RevertDoseUseCase,
+    private val streakCalculator: StreakCalculator,
     private val alarmRegistrar: AlarmRegistrar,
     private val notificationHelper: NotificationHelper
 ) : ViewModel() {
 
     private val _healthReport = MutableStateFlow<SystemHealthReport?>(null)
     private val _selectedDate = MutableStateFlow(LocalDate.now())
+    private val _filter = MutableStateFlow(ItemFilter.ALL)
+
+    private val streakLogsFlow = run {
+        val zone = ZoneId.systemDefault()
+        val today = LocalDate.now(zone)
+        val start = today.minusDays(STREAK_LOOKBACK_DAYS).atStartOfDay(zone).toInstant()
+        val end = today.plusDays(1).atStartOfDay(zone).toInstant()
+        doseLogRepository.observeRange(start, end)
+    }
 
     val uiState: StateFlow<HomeUiState> = combine(
-        medicationRepository.observeActive(),
-        _selectedDate.flatMapLatest { date ->
-            val zone = ZoneId.systemDefault()
-            val start = date.atStartOfDay(zone).toInstant()
-            val end = date.plusDays(1).atStartOfDay(zone).toInstant()
-            doseLogRepository.observeRange(start, end)
+        combine(
+            medicationRepository.observeActive(),
+            _selectedDate.flatMapLatest { date ->
+                val zone = ZoneId.systemDefault()
+                val start = date.atStartOfDay(zone).toInstant()
+                val end = date.plusDays(1).atStartOfDay(zone).toInstant()
+                doseLogRepository.observeRange(start, end)
+            },
+            _selectedDate,
+            _filter,
+            streakLogsFlow
+        ) { meds, doses, date, filter, recentLogs ->
+            val byId = meds.associateBy { it.id }
+            val filteredDoses = doses
+                .filter { dose ->
+                    val med = byId[dose.medicationId] ?: return@filter false
+                    filter.matches(med.itemKind)
+                }
+                .sortedBy { it.scheduledAt }
+            val routineIds = meds.filter { it.isRoutine }.map { it.id }.toSet()
+            val streaks = streakCalculator.computeCurrentStreaks(recentLogs, routineIds)
+            HomeUiState(
+                selectedDate = date,
+                filter = filter,
+                medications = meds,
+                doses = filteredDoses,
+                routineStreaks = streaks,
+                hasMedications = meds.any { it.isMedication },
+                hasRoutines = routineIds.isNotEmpty()
+            )
         },
-        _selectedDate,
         _healthReport,
         settingsRepository.settings
-    ) { meds, doses, date, health, settings ->
-        HomeUiState(
-            selectedDate = date,
-            medications = meds,
-            doses = doses.sortedBy { it.scheduledAt },
+    ) { base, health, settings ->
+        base.copy(
             healthReport = health,
             swipeRightAction = settings.swipeRightAction,
             swipeLeftAction = settings.swipeLeftAction
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState())
+
+    fun setFilter(filter: ItemFilter) {
+        _filter.value = filter
+    }
 
     fun selectDate(date: LocalDate) {
         _selectedDate.value = date
@@ -142,5 +182,9 @@ class HomeViewModel @Inject constructor(
             SwipeAction.SKIP -> skip(doseLogId)
             SwipeAction.NONE -> Unit
         }
+    }
+
+    private companion object {
+        const val STREAK_LOOKBACK_DAYS = 60L
     }
 }

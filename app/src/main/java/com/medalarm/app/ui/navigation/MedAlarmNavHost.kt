@@ -41,6 +41,7 @@ fun MedAlarmNavHost(
         composable(Routes.HOME) {
             HomeScreen(
                 onAddMedication = { oneTime -> navController.navigate(Routes.addMedication(oneTime)) },
+                onAddRoutine = { templateKey -> navController.navigate(Routes.addRoutine(templateKey)) },
                 onOpenSettings = { navController.navigate(Routes.SETTINGS) },
                 onOpenHistory = { navController.navigate(Routes.HISTORY) },
                 onOpenStock = { navController.navigate(Routes.STOCK) },
@@ -59,7 +60,8 @@ fun MedAlarmNavHost(
             MedicationListScreen(
                 onBack = { navController.popBackStack() },
                 onOpenMedication = { id -> navController.navigate(Routes.medicationDetail(id)) },
-                onAddMedication = { oneTime -> navController.navigate(Routes.addMedication(oneTime)) }
+                onAddMedication = { oneTime -> navController.navigate(Routes.addMedication(oneTime)) },
+                onAddRoutine = { templateKey -> navController.navigate(Routes.addRoutine(templateKey)) }
             )
         }
 
@@ -69,6 +71,14 @@ fun MedAlarmNavHost(
                 navArgument(Routes.ONE_TIME_KEY) {
                     type = NavType.BoolType
                     defaultValue = false
+                },
+                navArgument(Routes.ITEM_KIND_KEY) {
+                    type = NavType.StringType
+                    defaultValue = "MEDICATION"
+                },
+                navArgument(Routes.TEMPLATE_KEY) {
+                    type = NavType.StringType
+                    defaultValue = ""
                 }
             )
         ) {

@@ -243,13 +243,24 @@ private fun RemindersSection(s: UserSettings, vm: SettingsViewModel) {
 
         // Notification sound — Android 8+ only allows changing channel sound via
         // system settings UI (channel sound is immutable after creation).
-        // Deep-link straight there.
+        // Deep-link straight there for both medication and routine channels.
         NavigationRow(
             label = stringResource(R.string.settings_notification_sound),
             onClick = {
                 val intent = Intent(AndroidSettings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).apply {
                     putExtra(AndroidSettings.EXTRA_APP_PACKAGE, ctx.packageName)
                     putExtra(AndroidSettings.EXTRA_CHANNEL_ID, NotificationChannels.ID_MEDICATION_ALARM)
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK
+                }
+                runCatching { ctx.startActivity(intent) }
+            }
+        )
+        NavigationRow(
+            label = stringResource(R.string.settings_routine_notification_sound),
+            onClick = {
+                val intent = Intent(AndroidSettings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).apply {
+                    putExtra(AndroidSettings.EXTRA_APP_PACKAGE, ctx.packageName)
+                    putExtra(AndroidSettings.EXTRA_CHANNEL_ID, NotificationChannels.ID_ROUTINE_REMINDER)
                     flags = Intent.FLAG_ACTIVITY_NEW_TASK
                 }
                 runCatching { ctx.startActivity(intent) }

@@ -64,13 +64,17 @@
     <string name="status_unknown">Bilinmiyor</string>
 
     <string name="action_taken">Aldım</string>
+    <string name="action_done">Yaptım</string>
     <string name="action_snooze">Ertele</string>
     <string name="action_skip">Atla</string>
     <string name="dose_action_undo">Geri al</string>
     <string name="dose_action_open_med">İlacı aç</string>
+    <string name="dose_action_open_routine">Rutini aç</string>
 
     <string name="channel_medication_alarm_name">İlaç hatırlatmaları</string>
     <string name="channel_medication_alarm_description">İlaç alma zamanı için yüksek öncelikli hatırlatmalar.</string>
+    <string name="channel_routine_reminder_name">Günlük rutinler</string>
+    <string name="channel_routine_reminder_description">Su içme, egzersiz gibi günlük wellness rutinleri için sakin hatırlatmalar.</string>
     <string name="channel_low_stock_name">Stok uyarıları</string>
     <string name="channel_low_stock_description">İlacın bitmek üzere olduğunu hatırlatır.</string>
     <string name="channel_system_health_name">Sistem sağlığı</string>
@@ -95,16 +99,20 @@
 
     <!-- Home -->
     <string name="home_title">Bugün</string>
-    <string name="home_empty_title">Henüz ilaç yok</string>
-    <string name="home_empty_body">Hatırlatmaları almaya başlamak için ilk ilacını ekle.</string>
+    <string name="home_empty_title">Henüz hatırlatma yok</string>
+    <string name="home_empty_body">Hatırlatmaları almaya başlamak için ilk ilacını veya günlük rutinini ekle.</string>
     <string name="home_add_first">İlaç ekle</string>
+    <string name="home_add_new">Yeni ekle</string>
     <string name="home_action_add">Ekle</string>
     <string name="home_action_history">Geçmiş</string>
     <string name="home_action_stock">Stok</string>
     <string name="home_action_settings">Ayarlar</string>
     <string name="home_critical_banner">MedAlarm şu an hatırlatma gönderemiyor — düzeltmek için dokun.</string>
-    <string name="home_no_doses_today">Bugün için planlanmış doz yok.</string>
-    <string name="home_no_doses_day">Bu gün için planlanmış doz yok.</string>
+    <string name="home_no_doses_today">Bugün için planlanmış hatırlatma yok.</string>
+    <string name="home_no_doses_day">Bu gün için planlanmış hatırlatma yok.</string>
+    <string name="home_no_routines_yet">Henüz günlük rutin eklemedin. Su içme, egzersiz veya istediğin bir alışkanlığı ekleyebilirsin.</string>
+    <string name="home_no_routines_day">Bu gün için planlanmış rutin yok.</string>
+    <string name="home_no_meds_yet">Henüz ilaç eklemedin.</string>
     <string name="home_today">Bugün</string>
     <string name="home_tomorrow">Yarın</string>
     <string name="home_yesterday">Dün</string>
@@ -113,9 +121,19 @@
     <string name="home_jump_today">Bugün</string>
     <string name="home_progress">%1$d / %2$d doz alındı</string>
     <string name="home_progress_done">Tüm dozlar alındı — harika!</string>
+    <string name="home_progress_all">%1$d / %2$d tamamlandı</string>
+    <string name="home_progress_done_all">Bugünün tüm planı tamamlandı — harika!</string>
+    <string name="home_progress_routines">%1$d / %2$d rutin yapıldı</string>
+    <string name="home_progress_done_routines">Tüm rutinler yapıldı — harika!</string>
     <string name="home_swipe_taken_msg">%1$s alındı olarak işaretlendi</string>
+    <string name="home_swipe_done_msg">%1$s yapıldı olarak işaretlendi</string>
     <string name="home_swipe_snoozed_msg">%1$s ertelendi</string>
     <string name="home_swipe_skipped_msg">%1$s atlandı</string>
+
+    <!-- Filtreler -->
+    <string name="filter_all">Tümü</string>
+    <string name="filter_medications">İlaçlar</string>
+    <string name="filter_routines">Rutinler</string>
 
     <!-- Common -->
     <string name="cancel">İptal</string>
@@ -131,11 +149,64 @@
     <string name="add_one_time_when">Ne zaman alınacak?</string>
     <string name="add_med_time">Saat</string>
 
-    <!-- İlaç türü seçimi -->
-    <string name="add_type_title">Nasıl kullanılacak?</string>
-    <string name="add_type_subtitle">Bu ilaç düzenli mi kullanılacak, yoksa tek seferlik mi?</string>
-    <string name="add_type_regular">Düzenli kullanım</string>
-    <string name="add_type_one_time">Tek seferlik</string>
+    <!-- Ekleme türü seçimi -->
+    <string name="add_type_title">Ne eklemek istersin?</string>
+    <string name="add_type_subtitle">Bir ilaç veya günlük wellness rutini seçebilirsin.</string>
+    <string name="add_type_regular">Düzenli ilaç</string>
+    <string name="add_type_regular_hint">Her gün veya haftanın belirli günlerinde</string>
+    <string name="add_type_one_time">Tek seferlik ilaç</string>
+    <string name="add_type_one_time_hint">Yalnızca tek bir gün ve saat</string>
+    <string name="add_type_routine">Günlük rutin</string>
+    <string name="add_type_routine_hint">Su içme, egzersiz, yürüyüş, esneme…</string>
+
+    <!-- Günlük rutinler & wellness şablonları -->
+    <string name="add_routine_title">Yeni rutin</string>
+    <string name="routine_edit_title">Rutini düzenle</string>
+    <string name="routine_detail_title">Rutin</string>
+    <string name="add_routine_name_hint">örn. Su iç, Sabah yürüyüşü</string>
+    <string name="add_routine_icon">İkon</string>
+    <string name="add_routine_section_goal">Hedef / Not (isteğe bağlı)</string>
+    <string name="add_routine_notes_hint">örn. 1 bardak su, 20 dakika yürüyüş</string>
+    <string name="routine_subtitle_default">Günlük rutin</string>
+    <string name="routine_reminder_body">Günlük rutin zamanı</string>
+    <string name="routine_delete_confirm_title">Rutin silinsin mi?</string>
+    <string name="routine_delete_confirm_body">%1$s kaldırılacak ve sonraki hatırlatmaları iptal edilecek. Geçmiş kayıtlar korunur.</string>
+    <string name="routine_streak_current">%1$d günlük seri</string>
+    <string name="routine_streak_none">Serini bugün başlat</string>
+    <string name="routine_streak_best">En iyi: %1$d gün</string>
+    <string name="routine_streak_short">%1$dg</string>
+
+    <string name="routine_template_title">Rutin seç</string>
+    <string name="routine_template_subtitle">Hazır bir şablonla hızlıca başla veya kendi rutinini oluştur. Bir sonraki ekranda saatleri düzenleyebilirsin.</string>
+    <string name="routine_tpl_water_title">Su iç</string>
+    <string name="routine_tpl_water_subtitle">Her 2 saatte bir · 09:00–21:00</string>
+    <string name="routine_tpl_water_note">1 bardak su</string>
+    <string name="routine_tpl_exercise_title">Egzersiz</string>
+    <string name="routine_tpl_exercise_subtitle">Her gün · 08:00</string>
+    <string name="routine_tpl_exercise_note">20 dk egzersiz</string>
+    <string name="routine_tpl_walk_title">Günlük yürüyüş</string>
+    <string name="routine_tpl_walk_subtitle">Her gün · 18:00</string>
+    <string name="routine_tpl_walk_note">30 dk yürüyüş</string>
+    <string name="routine_tpl_stretch_title">Esneme molası</string>
+    <string name="routine_tpl_stretch_subtitle">Her 3 saatte bir · 10:00–19:00</string>
+    <string name="routine_tpl_stretch_note">5 dk hafif esneme</string>
+    <string name="routine_tpl_meditation_title">Nefes ve meditasyon</string>
+    <string name="routine_tpl_meditation_subtitle">Akşam · 21:30</string>
+    <string name="routine_tpl_meditation_note">10 dk sakin nefes</string>
+    <string name="routine_tpl_sleep_title">Uyku hazırlığı</string>
+    <string name="routine_tpl_sleep_subtitle">Gece · 22:30</string>
+    <string name="routine_tpl_sleep_note">Uykuya hazırlan</string>
+    <string name="routine_tpl_custom_title">Özel rutin</string>
+    <string name="routine_tpl_custom_subtitle">Kendi adını, ikonunu ve saatlerini belirle</string>
+
+    <string name="routine_icon_water">Su</string>
+    <string name="routine_icon_exercise">Egzersiz</string>
+    <string name="routine_icon_walk">Yürüyüş</string>
+    <string name="routine_icon_stretch">Esneme</string>
+    <string name="routine_icon_meditation">Meditasyon</string>
+    <string name="routine_icon_sleep">Uyku</string>
+    <string name="routine_icon_nutrition">Beslenme</string>
+    <string name="routine_icon_wellness">Rutin</string>
     <string name="add_med_section_basics">Temel bilgiler</string>
     <string name="add_med_section_schedule">Program</string>
     <string name="add_med_section_treatment">Tedavi süresi</string>
@@ -187,6 +258,17 @@
     <string name="add_med_remove_schedule">Programı kaldır</string>
     <string name="add_med_schedule_daily">Her gün</string>
     <string name="add_med_schedule_weekly">Haftanın günleri</string>
+    <string name="add_med_schedule_interval">Her X saatte bir</string>
+    <string name="add_med_interval_every">Tekrar aralığı</string>
+    <string name="add_med_interval_hours_chip">%1$d sa</string>
+    <string name="add_med_interval_start">Başlangıç saati</string>
+    <string name="add_med_interval_end">Bitiş saati</string>
+    <string name="add_med_interval_limit_window">Sadece gün içinde (bitiş saati)</string>
+    <string name="add_med_interval_range_error">Bitiş saati başlangıçtan sonra olmalı</string>
+    <string name="add_med_interval_preview_times">Hatırlatma saatleri: %1$s</string>
+    <string name="add_med_interval_preview_24h">%1$s saatinden itibaren her %2$d saatte bir (24 saat)</string>
+    <string name="med_detail_interval_every">Her %1$d saatte bir</string>
+    <string name="med_detail_interval_24h">%1$s saatinden itibaren (24 saat)</string>
     <string name="add_med_days">Günler</string>
     <string name="add_med_at_least_one_day">En az bir gün seç</string>
 
@@ -213,7 +295,8 @@
     <string name="settings_low_stock_default">Varsayılan düşük stok eşiği</string>
 
     <string name="add_med_color">Renk</string>
-    <string name="settings_notification_sound">Bildirim sesi ve titreşim</string>
+    <string name="settings_notification_sound">İlaç bildirim sesi ve titreşim</string>
+    <string name="settings_routine_notification_sound">Rutin bildirim sesi ve titreşim</string>
     <string name="settings_notification_sound_hint">İlaç hatırlatma kanalının sistem ayarlarını açar.</string>
     <string name="settings_version_beta">Beta</string>
 
@@ -225,8 +308,8 @@
     <string name="settings_about_developer">Geliştirici</string>
 
     <!-- Medication list/detail -->
-    <string name="med_list_title">İlaçlar</string>
-    <string name="med_list_empty">Henüz ilaç yok.</string>
+    <string name="med_list_title">İlaçlar ve Rutinler</string>
+    <string name="med_list_empty">Henüz kayıt yok.</string>
     <string name="med_list_inactive_section">Pasif</string>
     <string name="med_detail_title">İlaç</string>
     <string name="med_edit_title">İlacı düzenle</string>
@@ -276,9 +359,10 @@
     <string name="history_range_7_days">Son 7 gün</string>
     <string name="history_range_30_days">Son 30 gün</string>
     <string name="history_range_90_days">Son 90 gün</string>
-    <string name="history_empty">Bu aralıkta doz kaydı yok.</string>
+    <string name="history_empty">Bu aralıkta kayıt yok.</string>
     <string name="history_adherence">Uyum: %1$d / %2$d</string>
     <string name="history_status_taken">Alındı</string>
+    <string name="history_status_done">Yapıldı</string>
     <string name="history_status_skipped">Atlandı</string>
     <string name="history_status_missed">Kaçırıldı</string>
     <string name="history_status_snoozed">Ertelendi</string>

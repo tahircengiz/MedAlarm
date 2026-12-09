@@ -39,6 +39,14 @@ import com.medalarm.app.R
 import com.medalarm.app.domain.model.DoseLog
 import com.medalarm.app.domain.model.DoseStatus
 import com.medalarm.app.domain.model.Medication
+import com.medalarm.app.ui.common.ItemFilterRow
+import com.medalarm.app.ui.common.RoutineCatalog
+import com.medalarm.app.ui.common.resolveMedicationColor
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -70,6 +78,8 @@ fun HistoryScreen(
                 .padding(16.dp)
         ) {
             RangeChips(selected = state.range, onSelect = viewModel::setRange)
+            Spacer(Modifier.height(4.dp))
+            ItemFilterRow(selected = state.filter, onSelect = viewModel::setFilter)
             Spacer(Modifier.height(12.dp))
             AdherenceSummary(taken = state.takenCount, total = state.totalCount)
             Spacer(Modifier.height(16.dp))
@@ -161,6 +171,7 @@ private fun AdherenceSummary(taken: Int, total: Int) {
 
 @Composable
 private fun DoseRow(dose: DoseLog, medication: Medication) {
+    val accent = resolveMedicationColor(medication.colorHex)
     Surface(
         color = MaterialTheme.colorScheme.surfaceVariant,
         shape = MaterialTheme.shapes.medium,
@@ -172,25 +183,47 @@ private fun DoseRow(dose: DoseLog, medication: Medication) {
                 .padding(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .background(accent.copy(alpha = 0.16f))
+            ) {
+                Icon(
+                    RoutineCatalog.iconFor(medication),
+                    contentDescription = null,
+                    tint = accent,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+            Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(medication.name, style = MaterialTheme.typography.titleSmall)
                 Spacer(Modifier.height(2.dp))
+                val timeStr = dose.scheduledAt.atZone(ZoneId.systemDefault()).toLocalTime().format(TIME_FMT)
+                val subtitle = if (medication.isRoutine) {
+                    medication.notes?.takeIf { it.isNotBlank() }?.let { "$timeStr · $it" } ?: timeStr
+                } else {
+                    "$timeStr · ${formatDosage(dose.dosageAmountSnapshot)}"
+                }
                 Text(
-                    dose.scheduledAt.atZone(ZoneId.systemDefault()).toLocalTime().format(TIME_FMT) +
-                        " · " + formatDosage(dose.dosageAmountSnapshot),
+                    subtitle,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            StatusPill(dose.status)
+            StatusPill(dose.status, isRoutine = medication.isRoutine)
         }
     }
 }
 
 @Composable
-private fun StatusPill(status: DoseStatus) {
+private fun StatusPill(status: DoseStatus, isRoutine: Boolean = false) {
     val (label, color) = when (status) {
-        DoseStatus.TAKEN -> stringResource(R.string.history_status_taken) to MaterialTheme.colorScheme.primary
+        DoseStatus.TAKEN -> stringResource(
+            if (isRoutine) R.string.history_status_done else R.string.history_status_taken
+        ) to MaterialTheme.colorScheme.primary
         DoseStatus.SKIPPED -> stringResource(R.string.history_status_skipped) to MaterialTheme.colorScheme.onSurfaceVariant
         DoseStatus.MISSED -> stringResource(R.string.history_status_missed) to MaterialTheme.colorScheme.error
         DoseStatus.SNOOZED -> stringResource(R.string.history_status_snoozed) to MaterialTheme.colorScheme.tertiary

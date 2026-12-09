@@ -31,7 +31,9 @@ class StockViewModel @Inject constructor(
 
     val uiState: StateFlow<StockUiState> = medicationRepository.observeActive()
         .map { meds ->
-            val (tracked, untracked) = meds.partition { it.stockAmount != null }
+            // Only medications have physical stock; daily routines are excluded.
+            val onlyMeds = meds.filter { it.isMedication }
+            val (tracked, untracked) = onlyMeds.partition { it.stockAmount != null }
             StockUiState(
                 isLoading = false,
                 tracked = tracked.sortedWith(

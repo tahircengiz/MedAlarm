@@ -121,6 +121,7 @@ class JsonBackupRepository @Inject constructor(
 private fun MedicationEntity.toDto() = MedicationDto(
     id = id,
     name = name,
+    itemKind = itemKind,
     unit = unit,
     dosageAmount = dosageAmount,
     notes = notes,
@@ -140,6 +141,7 @@ private fun MedicationEntity.toDto() = MedicationDto(
 private fun MedicationDto.toEntity() = MedicationEntity(
     id = id,
     name = name,
+    itemKind = itemKind,
     unit = unit,
     dosageAmount = dosageAmount,
     notes = notes,
@@ -163,6 +165,7 @@ private fun ScheduleEntity.toDto() = ScheduleDto(
     times = times,
     intervalHours = intervalHours,
     intervalStartTime = intervalStartTime,
+    intervalEndTime = intervalEndTime,
     daysOfWeekBitmask = daysOfWeekBitmask,
     mealRelation = mealRelation
 )
@@ -174,6 +177,7 @@ private fun ScheduleDto.toEntity() = ScheduleEntity(
     times = times,
     intervalHours = intervalHours,
     intervalStartTime = intervalStartTime,
+    intervalEndTime = intervalEndTime,
     daysOfWeekBitmask = daysOfWeekBitmask,
     mealRelation = mealRelation
 )

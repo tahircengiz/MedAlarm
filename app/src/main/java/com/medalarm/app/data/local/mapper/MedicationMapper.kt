@@ -6,6 +6,7 @@ import com.medalarm.app.domain.model.Medication
 internal fun MedicationEntity.toDomain(): Medication = Medication(
     id = id,
     name = name,
+    itemKind = itemKind,
     unit = unit,
     dosageAmount = dosageAmount,
     notes = notes,
@@ -25,6 +26,7 @@ internal fun MedicationEntity.toDomain(): Medication = Medication(
 internal fun Medication.toEntity(): MedicationEntity = MedicationEntity(
     id = id,
     name = name,
+    itemKind = itemKind,
     unit = unit,
     dosageAmount = dosageAmount,
     notes = notes,

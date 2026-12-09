@@ -23,6 +23,10 @@ class MarkDoseTakenUseCase @Inject constructor(
     suspend operator fun invoke(doseLogId: Long, at: Instant = Instant.now()): Result {
         val log = doseLogRepository.get(doseLogId) ?: return Result(false, null)
         doseLogRepository.markTaken(doseLogId, at)
+        val medBefore = medicationRepository.get(log.medicationId)
+        if (medBefore?.isRoutine == true) {
+            return Result(crossedThreshold = false, medication = medBefore)
+        }
         val stockResult = medicationRepository.adjustStock(log.medicationId, amount = log.dosageAmountSnapshot)
         val med = medicationRepository.get(log.medicationId)
         if (stockResult.crossedThreshold) {

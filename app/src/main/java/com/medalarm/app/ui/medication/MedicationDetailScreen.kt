@@ -4,6 +4,13 @@ package com.medalarm.app.ui.medication
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.LocalFireDepartment
+import com.medalarm.app.domain.usecase.DayCompletion
+import com.medalarm.app.domain.usecase.StreakSummary
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -56,10 +63,11 @@ import com.medalarm.app.domain.model.MealRelation
 import com.medalarm.app.domain.model.Medication
 import com.medalarm.app.domain.model.Schedule
 import com.medalarm.app.ui.common.MedicationPhotoBox
-import com.medalarm.app.ui.common.dosageText
+import com.medalarm.app.ui.common.RoutineCatalog
 import com.medalarm.app.ui.common.localizedLabel
 import com.medalarm.app.ui.common.rememberMedicationPhoto
 import com.medalarm.app.ui.common.resolveMedicationColor
+import com.medalarm.app.ui.common.subtitleText
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
@@ -80,7 +88,14 @@ fun MedicationDetailScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.med_detail_title)) },
+                title = {
+                    val isRoutine = state.medication?.isRoutine == true
+                    Text(
+                        stringResource(
+                            if (isRoutine) R.string.routine_detail_title else R.string.med_detail_title
+                        )
+                    )
+                },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.Outlined.ArrowBack, contentDescription = null)
@@ -108,59 +123,68 @@ fun MedicationDetailScreen(
             HeaderCard(med)
             Spacer(Modifier.height(16.dp))
 
-            // Box photo: proportional preview, tap to enlarge, explicit delete.
-            SectionLabel(stringResource(R.string.add_med_section_photo))
-            Spacer(Modifier.height(8.dp))
-            if (med.photoPath != null) {
-                MedicationPhotoBox(
-                    path = med.photoPath,
-                    maxHeight = 220.dp,
-                    onClick = { showPhotoViewer = true }
-                )
-                Row {
-                    TextButton(onClick = { showPhotoViewer = true }) {
-                        Text(stringResource(R.string.med_photo_view))
+            state.streak?.let { streak ->
+                RoutineStreakCard(streak)
+                Spacer(Modifier.height(16.dp))
+            }
+
+            if (!med.isRoutine) {
+                // Box photo: proportional preview, tap to enlarge, explicit delete.
+                SectionLabel(stringResource(R.string.add_med_section_photo))
+                Spacer(Modifier.height(8.dp))
+                if (med.photoPath != null) {
+                    MedicationPhotoBox(
+                        path = med.photoPath,
+                        maxHeight = 220.dp,
+                        onClick = { showPhotoViewer = true }
+                    )
+                    Row {
+                        TextButton(onClick = { showPhotoViewer = true }) {
+                            Text(stringResource(R.string.med_photo_view))
+                        }
+                        TextButton(onClick = { confirmPhotoDelete = true }) {
+                            Icon(
+                                Icons.Outlined.Delete,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text(stringResource(R.string.add_med_photo_remove))
+                        }
                     }
-                    TextButton(onClick = { confirmPhotoDelete = true }) {
+                } else {
+                    OutlinedButton(onClick = onEdit) {
                         Icon(
-                            Icons.Outlined.Delete,
+                            Icons.Outlined.PhotoCamera,
                             contentDescription = null,
                             modifier = Modifier.size(18.dp)
                         )
-                        Spacer(Modifier.width(4.dp))
-                        Text(stringResource(R.string.add_med_photo_remove))
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.med_photo_add))
                     }
                 }
-            } else {
-                OutlinedButton(onClick = onEdit) {
-                    Icon(
-                        Icons.Outlined.PhotoCamera,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(R.string.med_photo_add))
-                }
+                Spacer(Modifier.height(16.dp))
             }
-            Spacer(Modifier.height(16.dp))
 
             SectionLabel(stringResource(R.string.med_detail_schedule))
             Spacer(Modifier.height(8.dp))
-            state.schedules.forEach { ScheduleCard(it) }
+            state.schedules.forEach { ScheduleCard(it, showMealRelation = !med.isRoutine) }
 
-            Spacer(Modifier.height(16.dp))
-            SectionLabel(stringResource(R.string.med_detail_treatment))
-            Spacer(Modifier.height(8.dp))
-            Text(
-                if (med.endDate == null) {
-                    "${med.startDate.format(DATE_FMT)} — ${stringResource(R.string.med_detail_open_ended)}"
-                } else {
-                    "${med.startDate.format(DATE_FMT)} — ${med.endDate.format(DATE_FMT)}"
-                },
-                style = MaterialTheme.typography.bodyLarge
-            )
+            if (!med.isRoutine) {
+                Spacer(Modifier.height(16.dp))
+                SectionLabel(stringResource(R.string.med_detail_treatment))
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    if (med.endDate == null) {
+                        "${med.startDate.format(DATE_FMT)} — ${stringResource(R.string.med_detail_open_ended)}"
+                    } else {
+                        "${med.startDate.format(DATE_FMT)} — ${med.endDate.format(DATE_FMT)}"
+                    },
+                    style = MaterialTheme.typography.bodyLarge
+                )
+            }
 
-            if (med.stockAmount != null) {
+            if (!med.isRoutine && med.stockAmount != null) {
                 Spacer(Modifier.height(16.dp))
                 SectionLabel(stringResource(R.string.med_detail_stock))
                 Spacer(Modifier.height(8.dp))
@@ -187,7 +211,12 @@ fun MedicationDetailScreen(
 
             if (!med.notes.isNullOrBlank()) {
                 Spacer(Modifier.height(16.dp))
-                SectionLabel(stringResource(R.string.med_detail_notes))
+                SectionLabel(
+                    stringResource(
+                        if (med.isRoutine) R.string.add_routine_section_goal
+                        else R.string.med_detail_notes
+                    )
+                )
                 Spacer(Modifier.height(8.dp))
                 Text(med.notes, style = MaterialTheme.typography.bodyMedium)
             }
@@ -207,11 +236,25 @@ fun MedicationDetailScreen(
 
     if (confirmDelete) {
         val med = state.medication
+        val isRoutine = med?.isRoutine == true
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
-            title = { Text(stringResource(R.string.med_delete_confirm_title)) },
+            title = {
+                Text(
+                    stringResource(
+                        if (isRoutine) R.string.routine_delete_confirm_title
+                        else R.string.med_delete_confirm_title
+                    )
+                )
+            },
             text = {
-                Text(stringResource(R.string.med_delete_confirm_body, med?.name.orEmpty()))
+                Text(
+                    stringResource(
+                        if (isRoutine) R.string.routine_delete_confirm_body
+                        else R.string.med_delete_confirm_body,
+                        med?.name.orEmpty()
+                    )
+                )
             },
             confirmButton = {
                 TextButton(onClick = {
@@ -384,11 +427,20 @@ private fun HeaderCard(med: Medication) {
                     modifier = Modifier.size(72.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center, modifier = Modifier.size(72.dp)) {
-                        Text(
-                            med.name.firstOrNull()?.uppercase().orEmpty(),
-                            style = MaterialTheme.typography.headlineSmall,
-                            color = androidx.compose.ui.graphics.Color.White
-                        )
+                        if (med.isRoutine) {
+                            Icon(
+                                RoutineCatalog.iconFor(med),
+                                contentDescription = null,
+                                tint = androidx.compose.ui.graphics.Color.White,
+                                modifier = Modifier.size(36.dp)
+                            )
+                        } else {
+                            Text(
+                                med.name.firstOrNull()?.uppercase().orEmpty(),
+                                style = MaterialTheme.typography.headlineSmall,
+                                color = androidx.compose.ui.graphics.Color.White
+                            )
+                        }
                     }
                 }
             }
@@ -401,7 +453,7 @@ private fun HeaderCard(med: Medication) {
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    med.dosageText(),
+                    med.subtitleText(),
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -411,7 +463,7 @@ private fun HeaderCard(med: Medication) {
 }
 
 @Composable
-private fun ScheduleCard(schedule: Schedule) {
+private fun ScheduleCard(schedule: Schedule, showMealRelation: Boolean = true) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -419,34 +471,165 @@ private fun ScheduleCard(schedule: Schedule) {
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
-            Text(
-                schedule.times.joinToString(" · ") { it.format(TIME_FMT) },
-                style = MaterialTheme.typography.titleMedium
-            )
-            if (schedule.type == com.medalarm.app.domain.model.ScheduleType.WEEKLY_DAYS &&
-                schedule.daysOfWeek.isNotEmpty()
-            ) {
-                Spacer(Modifier.height(4.dp))
+            if (schedule.type == com.medalarm.app.domain.model.ScheduleType.INTERVAL_HOURS) {
+                val hours = schedule.intervalHours ?: 0
+                val start = schedule.intervalStartTime
+                val end = schedule.intervalEndTime
                 Text(
-                    schedule.daysOfWeek
-                        .sortedBy { it.value }
-                        .joinToString(", ") {
-                            it.getDisplayName(
-                                java.time.format.TextStyle.SHORT,
-                                java.util.Locale.getDefault()
-                            )
-                        },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    stringResource(R.string.med_detail_interval_every, hours),
+                    style = MaterialTheme.typography.titleMedium
                 )
+                if (start != null) {
+                    Spacer(Modifier.height(4.dp))
+                    val windowLabel = if (end != null) {
+                        "${start.format(TIME_FMT)} – ${end.format(TIME_FMT)}"
+                    } else {
+                        stringResource(R.string.med_detail_interval_24h, start.format(TIME_FMT))
+                    }
+                    Text(
+                        windowLabel,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    val preview = Schedule.boundedIntervalTimes(hours, start, end)
+                    if (preview.isNotEmpty()) {
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            preview.joinToString(" · ") { it.format(TIME_FMT) },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            } else {
+                Text(
+                    schedule.times.joinToString(" · ") { it.format(TIME_FMT) },
+                    style = MaterialTheme.typography.titleMedium
+                )
+                if (schedule.type == com.medalarm.app.domain.model.ScheduleType.WEEKLY_DAYS &&
+                    schedule.daysOfWeek.isNotEmpty()
+                ) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        schedule.daysOfWeek
+                            .sortedBy { it.value }
+                            .joinToString(", ") {
+                                it.getDisplayName(
+                                    java.time.format.TextStyle.SHORT,
+                                    java.util.Locale.getDefault()
+                                )
+                            },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
-            if (schedule.mealRelation != MealRelation.NONE) {
+            if (showMealRelation && schedule.mealRelation != MealRelation.NONE) {
                 Spacer(Modifier.height(4.dp))
                 Text(
                     schedule.mealRelation.localizedLabel(),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun RoutineStreakCard(streak: StreakSummary) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.20f))
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    Icons.Outlined.LocalFireDepartment,
+                    contentDescription = null,
+                    tint = if (streak.currentStreak > 0) MaterialTheme.colorScheme.primary
+                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(24.dp)
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = if (streak.currentStreak > 0) {
+                        stringResource(R.string.routine_streak_current, streak.currentStreak)
+                    } else {
+                        stringResource(R.string.routine_streak_none)
+                    },
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.weight(1f)
+                )
+                if (streak.bestStreak > 0) {
+                    Text(
+                        text = stringResource(R.string.routine_streak_best, streak.bestStreak),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                streak.last7Days.forEach { dot ->
+                    val dayLabel = dot.date.dayOfWeek.getDisplayName(
+                        java.time.format.TextStyle.SHORT,
+                        java.util.Locale.getDefault()
+                    )
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(30.dp)
+                                .clip(CircleShape)
+                                .then(
+                                    when (dot.completion) {
+                                        DayCompletion.COMPLETE -> Modifier.background(MaterialTheme.colorScheme.primary)
+                                        DayCompletion.PARTIAL -> Modifier.background(
+                                            MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)
+                                        )
+                                        DayCompletion.MISSED -> Modifier.background(
+                                            MaterialTheme.colorScheme.error.copy(alpha = 0.16f)
+                                        )
+                                        DayCompletion.PENDING -> Modifier.border(
+                                            1.5.dp,
+                                            MaterialTheme.colorScheme.primary.copy(alpha = 0.55f),
+                                            CircleShape
+                                        )
+                                        DayCompletion.NONE -> Modifier.border(
+                                            1.dp,
+                                            MaterialTheme.colorScheme.outline.copy(alpha = 0.30f),
+                                            CircleShape
+                                        )
+                                    }
+                                )
+                        ) {
+                            if (dot.completion == DayCompletion.COMPLETE) {
+                                Icon(
+                                    Icons.Outlined.Check,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onPrimary,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = dayLabel,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
             }
         }
     }

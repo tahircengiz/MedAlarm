@@ -12,6 +12,7 @@ import java.time.LocalDate
 data class Medication(
     val id: Long = 0,
     val name: String,
+    val itemKind: ItemKind = ItemKind.MEDICATION,
     val unit: MedicationUnit,
     /** Amount per single dose, in [unit]s. E.g. 1.0 tablet, 5.0 ml. */
     val dosageAmount: Float,
@@ -44,4 +45,7 @@ data class Medication(
 
     val createdAt: Instant,
     val updatedAt: Instant
-)
+) {
+    val isRoutine: Boolean get() = itemKind == ItemKind.ROUTINE
+    val isMedication: Boolean get() = itemKind == ItemKind.MEDICATION
+}

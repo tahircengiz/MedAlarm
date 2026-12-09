@@ -5,6 +5,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.medalarm.app.data.image.MedicationPhotoStore
+import com.medalarm.app.domain.model.ItemKind
 import com.medalarm.app.domain.model.MealRelation
 import com.medalarm.app.domain.model.Medication
 import com.medalarm.app.domain.model.MedicationUnit
@@ -13,6 +14,7 @@ import com.medalarm.app.domain.model.ScheduleType
 import com.medalarm.app.domain.repository.MedicationRepository
 import com.medalarm.app.domain.repository.SettingsRepository
 import com.medalarm.app.domain.usecase.GenerateUpcomingDosesUseCase
+import com.medalarm.app.ui.common.RoutineCatalog
 import com.medalarm.app.ui.navigation.Routes
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -27,36 +29,50 @@ import java.time.LocalTime
 import javax.inject.Inject
 
 /**
- * One editable schedule block. A medication can have several (e.g. weekday 08:00
- * + weekend 10:00). The UI offers DAILY_TIMES and WEEKLY_DAYS; INTERVAL_HOURS is
- * supported by the domain but not yet exposed here.
+ * One editable schedule block. A medication or routine can have several (e.g.
+ * weekday 08:00 + weekend 10:00, or every 2 hours between 09:00 and 21:00).
  */
 data class ScheduleDraft(
     val id: Long = 0,
     val type: ScheduleType = ScheduleType.DAILY_TIMES,
     val times: List<LocalTime> = listOf(LocalTime.of(8, 0)),
+    val intervalHours: Int = 2,
+    val intervalStartTime: LocalTime = LocalTime.of(9, 0),
+    val intervalEndTime: LocalTime? = LocalTime.of(21, 0),
     val daysOfWeek: Set<DayOfWeek> = DayOfWeek.values().toSet(),
     val mealRelation: MealRelation = MealRelation.NONE
 ) {
+    val intervalRangeError: Boolean
+        get() = type == ScheduleType.INTERVAL_HOURS &&
+            intervalEndTime != null &&
+            intervalEndTime.isBefore(intervalStartTime)
+
     val isValid: Boolean
         get() = when (type) {
             ScheduleType.DAILY_TIMES -> times.isNotEmpty()
             ScheduleType.WEEKLY_DAYS -> times.isNotEmpty() && daysOfWeek.isNotEmpty()
-            ScheduleType.INTERVAL_HOURS -> false // not offered in the form
+            ScheduleType.INTERVAL_HOURS -> intervalHours > 0 && !intervalRangeError
         }
+
+    fun previewIntervalTimes(): List<LocalTime> =
+        Schedule.boundedIntervalTimes(intervalHours, intervalStartTime, intervalEndTime)
 }
 
 data class MedicationFormState(
     val editingId: Long? = null,
+    val itemKind: ItemKind = ItemKind.MEDICATION,
     val name: String = "",
     val unit: MedicationUnit = MedicationUnit.TABLET,
     val dosageRaw: String = "1",
     val colorHex: String? = null,
+    val iconKey: String? = null,
     val photoPath: String? = null,
     /** Last photo import failed (unreadable file, revoked Uri, …) — shown inline. */
     val photoImportFailed: Boolean = false,
     /** One-time (single-dose) medication: the form shows a simplified set of fields. */
     val isOneTime: Boolean = false,
+    /** Non-null once on new routine from a preset; UI resolves localized name/note then clears. */
+    val pendingTemplateKey: String? = null,
     val schedules: List<ScheduleDraft> = listOf(ScheduleDraft()),
     val startDate: LocalDate = LocalDate.now(),
     val endDate: LocalDate? = null,
@@ -68,8 +84,9 @@ data class MedicationFormState(
     val isSaving: Boolean = false,
     val saveError: String? = null
 ) {
+    val isRoutine: Boolean get() = itemKind == ItemKind.ROUTINE
     val nameError: Boolean get() = name.isBlank()
-    val dosageError: Boolean get() = dosageRaw.toFloatOrNull()?.let { it <= 0f } ?: true
+    val dosageError: Boolean get() = !isRoutine && (dosageRaw.toFloatOrNull()?.let { it <= 0f } ?: true)
     val schedulesError: Boolean get() = schedules.isEmpty() || schedules.any { !it.isValid }
 
     val canSave: Boolean
@@ -94,6 +111,13 @@ class MedicationFormViewModel @Inject constructor(
     /** True when the add flow was opened in one-time (single-dose) mode. */
     private val oneTimeArg: Boolean = savedStateHandle.get<Boolean>(Routes.ONE_TIME_KEY) ?: false
 
+    private val itemKindArg: ItemKind = savedStateHandle.get<String>(Routes.ITEM_KIND_KEY)
+        ?.let { raw -> runCatching { ItemKind.valueOf(raw) }.getOrNull() }
+        ?: ItemKind.MEDICATION
+
+    private val templateKeyArg: String? =
+        savedStateHandle.get<String>(Routes.TEMPLATE_KEY)?.takeIf { it.isNotBlank() }
+
     val isEditing: Boolean get() = editingId != null
 
     /** Photo of the loaded medication (editing only); deleted on save if replaced/removed. */
@@ -107,12 +131,35 @@ class MedicationFormViewModel @Inject constructor(
         viewModelScope.launch {
             val defaults = settingsRepository.get()
             if (editingId == null) {
+                val isRoutine = itemKindArg == ItemKind.ROUTINE
+                val template = if (isRoutine) RoutineCatalog.templateFor(templateKeyArg) else null
                 _state.update {
                     it.copy(
                         isLoading = false,
-                        isOneTime = oneTimeArg,
+                        itemKind = itemKindArg,
+                        isOneTime = !isRoutine && oneTimeArg,
+                        iconKey = when {
+                            template != null -> template.iconKey
+                            isRoutine -> RoutineCatalog.ICON_WELLNESS
+                            else -> null
+                        },
+                        colorHex = template?.colorHex ?: it.colorHex,
+                        pendingTemplateKey = template?.key,
+                        schedules = when {
+                            template != null && template.scheduleType == ScheduleType.INTERVAL_HOURS -> listOf(
+                                ScheduleDraft(
+                                    type = ScheduleType.INTERVAL_HOURS,
+                                    intervalHours = template.intervalHours ?: 2,
+                                    intervalStartTime = template.intervalStartTime ?: LocalTime.of(9, 0),
+                                    intervalEndTime = template.intervalEndTime
+                                )
+                            )
+                            template != null -> listOf(ScheduleDraft(times = template.defaultTimes))
+                            isRoutine -> listOf(ScheduleDraft(times = listOf(LocalTime.of(9, 0))))
+                            else -> it.schedules
+                        },
                         // One-time meds are due on a single day; pin end == start.
-                        endDate = if (oneTimeArg) it.startDate else it.endDate,
+                        endDate = if (!isRoutine && oneTimeArg) it.startDate else it.endDate,
                         stockThresholdRaw = defaults.defaultLowStockThreshold.toCleanString()
                     )
                 }
@@ -129,26 +176,38 @@ class MedicationFormViewModel @Inject constructor(
                 _state.update {
                     MedicationFormState(
                         editingId = editingId,
+                        itemKind = med.itemKind,
                         name = med.name,
                         unit = med.unit,
                         dosageRaw = med.dosageAmount.toCleanString(),
                         colorHex = med.colorHex,
+                        iconKey = med.iconKey,
                         photoPath = med.photoPath,
                         schedules = drafts,
                         startDate = med.startDate,
                         endDate = med.endDate,
-                        trackStock = med.stockAmount != null,
+                        trackStock = !med.isRoutine && med.stockAmount != null,
                         stockAmountRaw = med.stockAmount?.toCleanString().orEmpty(),
                         stockThresholdRaw = med.stockThreshold?.toCleanString()
                             ?: defaults.defaultLowStockThreshold.toCleanString(),
                         notes = med.notes.orEmpty(),
                         // A saved medication whose window is a single day is a one-time med.
-                        isOneTime = med.endDate != null && med.endDate == med.startDate,
+                        isOneTime = !med.isRoutine && med.endDate != null && med.endDate == med.startDate,
                         isLoading = false
                     )
                 }
             }
         }
+    }
+
+    /** Applies localized name + default note from the selected routine preset once. */
+    fun applyTemplateText(title: String, defaultNote: String?) = update { s ->
+        if (s.pendingTemplateKey == null) s
+        else s.copy(
+            name = if (s.name.isBlank()) title else s.name,
+            notes = if (s.notes.isBlank()) defaultNote.orEmpty() else s.notes,
+            pendingTemplateKey = null
+        )
     }
 
     fun update(transform: (MedicationFormState) -> MedicationFormState) = _state.update(transform)
@@ -176,6 +235,31 @@ class MedicationFormViewModel @Inject constructor(
 
     fun toggleDay(index: Int, day: DayOfWeek) = updateDraft(index) { d ->
         d.copy(daysOfWeek = if (day in d.daysOfWeek) d.daysOfWeek - day else d.daysOfWeek + day)
+    }
+
+    fun setIntervalHours(index: Int, hours: Int) = updateDraft(index) { d ->
+        d.copy(intervalHours = hours.coerceAtLeast(1))
+    }
+
+    fun setIntervalStartTime(index: Int, time: LocalTime) = updateDraft(index) { d ->
+        d.copy(intervalStartTime = time)
+    }
+
+    fun setIntervalEndTime(index: Int, time: LocalTime?) = updateDraft(index) { d ->
+        d.copy(intervalEndTime = time)
+    }
+
+    fun setIntervalBounded(index: Int, bounded: Boolean) = updateDraft(index) { d ->
+        if (!bounded) {
+            d.copy(intervalEndTime = null)
+        } else {
+            val defaultEnd = if (d.intervalStartTime.isBefore(LocalTime.of(21, 0))) {
+                LocalTime.of(21, 0)
+            } else {
+                LocalTime.of(23, 0)
+            }
+            d.copy(intervalEndTime = d.intervalEndTime ?: defaultEnd)
+        }
     }
 
     private fun updateDraft(index: Int, transform: (ScheduleDraft) -> ScheduleDraft) = update { s ->
@@ -296,15 +380,17 @@ class MedicationFormViewModel @Inject constructor(
                     medicationRepository.update(
                         existing.copy(
                             name = current.name.trim(),
-                            unit = current.unit,
-                            dosageAmount = current.dosageRaw.toFloat(),
+                            itemKind = current.itemKind,
+                            unit = if (current.isRoutine) MedicationUnit.OTHER else current.unit,
+                            dosageAmount = if (current.isRoutine) 1f else current.dosageRaw.toFloat(),
                             colorHex = current.colorHex,
-                            photoPath = current.photoPath,
+                            iconKey = if (current.isRoutine) current.iconKey else existing.iconKey,
+                            photoPath = if (current.isRoutine) null else current.photoPath,
                             notes = current.notes.takeIf { it.isNotBlank() },
                             startDate = current.startDate,
-                            endDate = current.endDate,
-                            stockAmount = if (current.trackStock) current.stockAmountRaw.toFloatOrNull() else null,
-                            stockThreshold = if (current.trackStock) current.stockThresholdRaw.toFloatOrNull() else null,
+                            endDate = if (current.isRoutine) null else current.endDate,
+                            stockAmount = if (!current.isRoutine && current.trackStock) current.stockAmountRaw.toFloatOrNull() else null,
+                            stockThreshold = if (!current.isRoutine && current.trackStock) current.stockThresholdRaw.toFloatOrNull() else null,
                             updatedAt = now
                         )
                     )
@@ -336,15 +422,17 @@ class MedicationFormViewModel @Inject constructor(
 
     private fun MedicationFormState.toNewMedication(now: Instant) = Medication(
         name = name.trim(),
-        unit = unit,
-        dosageAmount = dosageRaw.toFloat(),
+        itemKind = itemKind,
+        unit = if (isRoutine) MedicationUnit.OTHER else unit,
+        dosageAmount = if (isRoutine) 1f else dosageRaw.toFloat(),
         colorHex = colorHex,
-        photoPath = photoPath,
+        iconKey = if (isRoutine) iconKey else null,
+        photoPath = if (isRoutine) null else photoPath,
         notes = notes.takeIf { it.isNotBlank() },
         startDate = startDate,
-        endDate = endDate,
-        stockAmount = if (trackStock) stockAmountRaw.toFloatOrNull() else null,
-        stockThreshold = if (trackStock) stockThresholdRaw.toFloatOrNull() else null,
+        endDate = if (isRoutine) null else endDate,
+        stockAmount = if (!isRoutine && trackStock) stockAmountRaw.toFloatOrNull() else null,
+        stockThreshold = if (!isRoutine && trackStock) stockThresholdRaw.toFloatOrNull() else null,
         createdAt = now,
         updatedAt = now
     )
@@ -353,7 +441,10 @@ class MedicationFormViewModel @Inject constructor(
         id = id,
         medicationId = medicationId,
         type = type,
-        times = times,
+        times = if (type == ScheduleType.INTERVAL_HOURS) emptyList() else times,
+        intervalHours = if (type == ScheduleType.INTERVAL_HOURS) intervalHours else null,
+        intervalStartTime = if (type == ScheduleType.INTERVAL_HOURS) intervalStartTime else null,
+        intervalEndTime = if (type == ScheduleType.INTERVAL_HOURS) intervalEndTime else null,
         daysOfWeek = if (type == ScheduleType.WEEKLY_DAYS) daysOfWeek else emptySet(),
         mealRelation = mealRelation
     )
@@ -362,6 +453,9 @@ class MedicationFormViewModel @Inject constructor(
         id = id,
         type = type,
         times = times.ifEmpty { listOf(LocalTime.of(8, 0)) },
+        intervalHours = intervalHours ?: 2,
+        intervalStartTime = intervalStartTime ?: LocalTime.of(9, 0),
+        intervalEndTime = if (type == ScheduleType.INTERVAL_HOURS) intervalEndTime else LocalTime.of(21, 0),
         daysOfWeek = daysOfWeek.ifEmpty { DayOfWeek.values().toSet() },
         mealRelation = mealRelation
     )

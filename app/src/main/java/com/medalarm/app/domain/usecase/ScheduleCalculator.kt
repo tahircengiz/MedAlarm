@@ -35,7 +35,7 @@ class ScheduleCalculator @Inject constructor() {
             ScheduleType.INTERVAL_HOURS -> {
                 val intervalHours = schedule.intervalHours ?: return null
                 val startTime = schedule.intervalStartTime ?: return null
-                nextInterval(intervalHours, startTime, after)
+                nextInterval(intervalHours, startTime, schedule.intervalEndTime, after)
             }
             ScheduleType.WEEKLY_DAYS -> nextWeekly(
                 times = schedule.times,
@@ -61,11 +61,22 @@ class ScheduleCalculator @Inject constructor() {
         return LocalDateTime.of(tomorrow, sorted.first()).atZone(zone).toInstant()
     }
 
-    private fun nextInterval(intervalHours: Int, startTime: LocalTime, after: Instant): Instant {
-        require(intervalHours > 0) { "intervalHours must be > 0" }
+    private fun nextInterval(
+        intervalHours: Int,
+        startTime: LocalTime,
+        endTime: LocalTime?,
+        after: Instant
+    ): Instant? {
+        if (intervalHours <= 0) return null
+        if (endTime != null) {
+            // Bounded daily window (e.g. 09:00–21:00 every 2h): compute exact slots
+            // for each day and roll to tomorrow's startTime after endTime.
+            val slots = Schedule.boundedIntervalTimes(intervalHours, startTime, endTime)
+            return nextDailyTimes(slots, after)
+        }
         val afterLocal = after.atZone(zone).toLocalDateTime()
-        // Today's first slot is startTime; each subsequent slot is +intervalHours
-        // until we leave today, then continue rolling into tomorrow.
+        // Unbounded 24h cycle: today's first slot is startTime; each subsequent slot is
+        // +intervalHours until we leave today, then continue rolling into tomorrow.
         var candidate = LocalDateTime.of(afterLocal.toLocalDate(), startTime)
         // Step forward until strictly after `after`
         while (!candidate.isAfter(afterLocal)) {

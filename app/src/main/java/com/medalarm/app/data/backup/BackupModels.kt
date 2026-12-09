@@ -1,6 +1,7 @@
 package com.medalarm.app.data.backup
 
 import com.medalarm.app.domain.model.DoseStatus
+import com.medalarm.app.domain.model.ItemKind
 import com.medalarm.app.domain.model.MealRelation
 import com.medalarm.app.domain.model.MedicationUnit
 import com.medalarm.app.domain.model.ScheduleType
@@ -32,6 +33,7 @@ data class BackupFile(
 data class MedicationDto(
     val id: Long,
     val name: String,
+    val itemKind: ItemKind = ItemKind.MEDICATION,
     val unit: MedicationUnit,
     val dosageAmount: Float,
     val notes: String? = null,
@@ -58,6 +60,7 @@ data class ScheduleDto(
     val times: List<String> = emptyList(),
     val intervalHours: Int? = null,
     val intervalStartTime: String? = null,
+    val intervalEndTime: String? = null,
     val daysOfWeekBitmask: Int = 0,
     val mealRelation: MealRelation = MealRelation.NONE
 )
