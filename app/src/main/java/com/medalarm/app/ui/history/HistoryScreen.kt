@@ -40,13 +40,16 @@ import com.medalarm.app.domain.model.DoseLog
 import com.medalarm.app.domain.model.DoseStatus
 import com.medalarm.app.domain.model.Medication
 import com.medalarm.app.ui.common.ItemFilterRow
+import com.medalarm.app.ui.common.ProgressRing
 import com.medalarm.app.ui.common.RoutineCatalog
 import com.medalarm.app.ui.common.resolveMedicationColor
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.background
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -138,13 +141,14 @@ private fun RangeChips(selected: HistoryRange, onSelect: (HistoryRange) -> Unit)
 
 @Composable
 private fun AdherenceSummary(taken: Int, total: Int) {
-    val pct = if (total > 0) (taken * 100 / total) else 0
+    val ratio = if (total > 0) taken.toFloat() / total else 0f
+    val pct = (ratio * 100).toInt()
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
+        shape = RoundedCornerShape(22.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.20f))
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.12f))
     ) {
         Row(
             modifier = Modifier
@@ -152,19 +156,29 @@ private fun AdherenceSummary(taken: Int, total: Int) {
                 .padding(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            ProgressRing(
+                progress = ratio,
+                size = 54.dp,
+                strokeWidth = 5.dp,
+                activeColor = MaterialTheme.colorScheme.primary,
+                trackColor = MaterialTheme.colorScheme.surfaceVariant
+            ) {
+                Text(
+                    "$pct%",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+            Spacer(Modifier.width(16.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     stringResource(R.string.history_adherence, taken, total),
                     style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface
                 )
             }
-            // The one accent on this screen: the adherence figure itself.
-            Text(
-                "$pct%",
-                style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.primary
-            )
         }
     }
 }
@@ -172,21 +186,23 @@ private fun AdherenceSummary(taken: Int, total: Int) {
 @Composable
 private fun DoseRow(dose: DoseLog, medication: Medication) {
     val accent = resolveMedicationColor(medication.colorHex)
-    Surface(
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        shape = MaterialTheme.shapes.medium,
+    Card(
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.12f)),
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(12.dp),
+                .padding(14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .size(36.dp)
+                    .size(40.dp)
                     .clip(CircleShape)
                     .background(accent.copy(alpha = 0.16f))
             ) {
@@ -194,12 +210,12 @@ private fun DoseRow(dose: DoseLog, medication: Medication) {
                     RoutineCatalog.iconFor(medication),
                     contentDescription = null,
                     tint = accent,
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier.size(21.dp)
                 )
             }
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Text(medication.name, style = MaterialTheme.typography.titleSmall)
+                Text(medication.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(2.dp))
                 val timeStr = dose.scheduledAt.atZone(ZoneId.systemDefault()).toLocalTime().format(TIME_FMT)
                 val subtitle = if (medication.isRoutine) {
@@ -230,8 +246,8 @@ private fun StatusPill(status: DoseStatus, isRoutine: Boolean = false) {
         DoseStatus.PENDING -> stringResource(R.string.history_status_pending) to MaterialTheme.colorScheme.onSurfaceVariant
     }
     Surface(
-        color = color.copy(alpha = 0.15f),
-        shape = MaterialTheme.shapes.small
+        color = color.copy(alpha = 0.14f),
+        shape = RoundedCornerShape(50)
     ) {
         Text(
             label,

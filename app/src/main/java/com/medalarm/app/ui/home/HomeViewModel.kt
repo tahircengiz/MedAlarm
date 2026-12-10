@@ -40,6 +40,8 @@ data class HomeUiState(
     val medications: List<Medication> = emptyList(),
     val doses: List<DoseLog> = emptyList(),
     val routineStreaks: Map<Long, Int> = emptyMap(),
+    /** Completion ratios (0f..1f) for the last 7 days (oldest → today) under the current filter. */
+    val last7DaysRatio: List<Float> = emptyList(),
     val hasMedications: Boolean = false,
     val hasRoutines: Boolean = false,
     val healthReport: SystemHealthReport? = null,
@@ -98,12 +100,26 @@ class HomeViewModel @Inject constructor(
                 .sortedBy { it.scheduledAt }
             val routineIds = meds.filter { it.isRoutine }.map { it.id }.toSet()
             val streaks = streakCalculator.computeCurrentStreaks(recentLogs, routineIds)
+            val zone = ZoneId.systemDefault()
+            val today = LocalDate.now(zone)
+            val recentByDay = recentLogs
+                .filter { log ->
+                    val med = byId[log.medicationId] ?: return@filter false
+                    filter.matches(med.itemKind)
+                }
+                .groupBy { it.scheduledAt.atZone(zone).toLocalDate() }
+            val last7 = (6L downTo 0L).map { offset ->
+                val dayLogs = recentByDay[today.minusDays(offset)].orEmpty()
+                if (dayLogs.isEmpty()) 0f
+                else dayLogs.count { it.status == com.medalarm.app.domain.model.DoseStatus.TAKEN }.toFloat() / dayLogs.size
+            }
             HomeUiState(
                 selectedDate = date,
                 filter = filter,
                 medications = meds,
                 doses = filteredDoses,
                 routineStreaks = streaks,
+                last7DaysRatio = last7,
                 hasMedications = meds.any { it.isMedication },
                 hasRoutines = routineIds.isNotEmpty()
             )

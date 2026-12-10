@@ -160,6 +160,9 @@
     <string name="home_progress_done_all">Everything done for today — well done!</string>
     <string name="home_progress_routines">%1$d of %2$d routines done</string>
     <string name="home_progress_done_routines">All routines done — great job!</string>
+    <string name="home_aura_great_pace">You\'re doing great today</string>
+    <string name="home_aura_all_done">All set for today!</string>
+    <string name="home_aura_seven_days">7 days</string>
     <string name="home_swipe_taken_msg">%1$s marked as taken</string>
     <string name="home_swipe_done_msg">%1$s marked as done</string>
     <string name="home_swipe_snoozed_msg">%1$s snoozed</string>

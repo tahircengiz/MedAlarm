@@ -2,7 +2,11 @@
 
 package com.medalarm.app.ui.medication
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -160,11 +164,15 @@ fun MedicationListScreen(
 @Composable
 private fun MedicationRow(medication: Medication, onClick: () -> Unit, muted: Boolean = false) {
     val accent = resolveMedicationColor(medication.colorHex)
-    Surface(
+    Card(
         onClick = onClick,
-        shape = MaterialTheme.shapes.medium,
-        color = if (muted) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-                else MaterialTheme.colorScheme.surfaceVariant,
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = if (muted) MaterialTheme.colorScheme.surface.copy(alpha = 0.65f)
+            else MaterialTheme.colorScheme.surface
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = if (muted) 0.dp else 1.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.12f)),
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(

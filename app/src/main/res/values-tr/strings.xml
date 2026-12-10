@@ -129,6 +129,9 @@
     <string name="home_progress_done_all">Bugünün tüm planı tamamlandı — harika!</string>
     <string name="home_progress_routines">%1$d / %2$d rutin yapıldı</string>
     <string name="home_progress_done_routines">Tüm rutinler yapıldı — harika!</string>
+    <string name="home_aura_great_pace">Harika gidiyorsun</string>
+    <string name="home_aura_all_done">Günün planı tamam!</string>
+    <string name="home_aura_seven_days">7 gün</string>
     <string name="home_swipe_taken_msg">%1$s alındı olarak işaretlendi</string>
     <string name="home_swipe_done_msg">%1$s yapıldı olarak işaretlendi</string>
     <string name="home_swipe_snoozed_msg">%1$s ertelendi</string>
