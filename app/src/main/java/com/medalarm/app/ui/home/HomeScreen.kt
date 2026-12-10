@@ -1,6 +1,7 @@
 @file:OptIn(
     androidx.compose.material3.ExperimentalMaterial3Api::class,
-    androidx.compose.foundation.ExperimentalFoundationApi::class
+    androidx.compose.foundation.ExperimentalFoundationApi::class,
+    androidx.compose.foundation.layout.ExperimentalLayoutApi::class
 )
 
 package com.medalarm.app.ui.home
@@ -14,6 +15,8 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -53,6 +56,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -112,6 +116,7 @@ import com.medalarm.app.ui.common.subtitleText
 import com.medalarm.app.ui.medication.AddMedicationTypeDialog
 import com.medalarm.app.ui.medication.RoutineTemplateDialog
 import kotlinx.coroutines.launch
+import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -689,9 +694,16 @@ private fun DoseList(
     onQuickAddMedication: () -> Unit
 ) {
     val byId = remember(medications) { medications.associateBy { it.id } }
+    val now = remember(doses) { Instant.now() }
+    val entries = remember(doses, byId, now) { buildHomeTimelineEntries(doses, byId, now = now) }
     // The next dose still awaiting action — highlighted with the warm coral Soft Aura spotlight.
-    val nextDueId = remember(doses) {
-        doses.firstOrNull { it.status == DoseStatus.PENDING || it.status == DoseStatus.SNOOZED }?.id
+    val nextDueId = remember(doses, now) {
+        doses.firstOrNull {
+            (it.status == DoseStatus.PENDING || it.status == DoseStatus.SNOOZED) &&
+                !it.scheduledAt.isBefore(now)
+        }?.id ?: doses.firstOrNull {
+            it.status == DoseStatus.PENDING || it.status == DoseStatus.SNOOZED
+        }?.id
     }
 
     if (doses.isEmpty()) {
@@ -731,23 +743,293 @@ private fun DoseList(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 104.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            items(doses, key = { it.id }) { dose ->
-                val med = byId[dose.medicationId]
-                if (med != null) {
-                    SwipeableDoseCard(
-                        dose = dose,
-                        medication = med,
-                        routineStreak = routineStreaks[med.id] ?: 0,
-                        isNextDue = dose.id == nextDueId,
-                        swipeRightAction = swipeRightAction,
-                        swipeLeftAction = swipeLeftAction,
-                        onSwipeAction = onSwipeAction,
-                        onQuickDone = { onQuickDone(dose, med) },
-                        onClick = { onDoseClick(dose) },
-                        onLongClick = { onOpenMedication(med.id) }
-                    )
+            items(entries, key = { it.key }) { entry ->
+                when (entry) {
+                    is HomeTimelineEntry.SingleDose -> {
+                        SwipeableDoseCard(
+                            dose = entry.dose,
+                            medication = entry.medication,
+                            routineStreak = routineStreaks[entry.medication.id] ?: 0,
+                            isNextDue = entry.dose.id == nextDueId,
+                            swipeRightAction = swipeRightAction,
+                            swipeLeftAction = swipeLeftAction,
+                            onSwipeAction = onSwipeAction,
+                            onQuickDone = { onQuickDone(entry.dose, entry.medication) },
+                            onClick = { onDoseClick(entry.dose) },
+                            onLongClick = { onOpenMedication(entry.medication.id) }
+                        )
+                    }
+                    is HomeTimelineEntry.GroupedRoutine -> {
+                        GroupedRoutineCard(
+                            entry = entry,
+                            now = now,
+                            routineStreak = routineStreaks[entry.medication.id] ?: 0,
+                            isNextDue = entry.doses.any { it.id == nextDueId },
+                            onQuickDone = { targetDose -> onQuickDone(targetDose, entry.medication) },
+                            onSlotClick = onDoseClick,
+                            onOpenRoutine = { onOpenMedication(entry.medication.id) }
+                        )
+                    }
                 }
             }
+        }
+    }
+}
+
+/**
+ * Single consolidated Soft Aura card for a routine that repeats multiple times on the
+ * same day (e.g. water every 2h). All of the day's clock times appear as tappable chips
+ * inside the card: completed and past times are greyed out, upcoming times are colored.
+ */
+@Composable
+private fun GroupedRoutineCard(
+    entry: HomeTimelineEntry.GroupedRoutine,
+    now: Instant,
+    routineStreak: Int,
+    isNextDue: Boolean,
+    onQuickDone: (DoseLog) -> Unit,
+    onSlotClick: (DoseLog) -> Unit,
+    onOpenRoutine: () -> Unit
+) {
+    val med = entry.medication
+    val accent = resolveMedicationColor(med.colorHex)
+    val coral = MaterialTheme.colorScheme.tertiary
+    val nextUpcoming = entry.nextUpcomingDose(now)
+    val targetDose = nextUpcoming ?: entry.primaryActionableDose
+    val allDone = entry.completedCount == entry.doses.size
+
+    // Swallow horizontal drags on the card so interacting with it never shifts the day.
+    Box(Modifier.pointerInput(Unit) { detectHorizontalDragGestures { change, _ -> change.consume() } }) {
+        Card(
+            shape = RoundedCornerShape(22.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .combinedClickable(
+                    onClick = {
+                        if (targetDose != null) onSlotClick(targetDose) else onOpenRoutine()
+                    },
+                    onLongClick = onOpenRoutine
+                ),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            elevation = CardDefaults.cardElevation(defaultElevation = if (isNextDue) 3.dp else 1.dp),
+            border = if (isNextDue) {
+                BorderStroke(1.5.dp, coral.copy(alpha = 0.78f))
+            } else {
+                BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.12f))
+            }
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 14.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(50.dp)
+                            .clip(CircleShape)
+                            .background(accent.copy(alpha = if (allDone) 0.10f else 0.16f))
+                    ) {
+                        Icon(
+                            RoutineCatalog.iconFor(med),
+                            contentDescription = null,
+                            tint = if (allDone) accent.copy(alpha = 0.55f) else accent,
+                            modifier = Modifier.size(26.dp)
+                        )
+                    }
+
+                    Spacer(Modifier.width(14.dp))
+
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = med.name,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            textDecoration = if (allDone) TextDecoration.LineThrough else TextDecoration.None,
+                            color = if (allDone) MaterialTheme.colorScheme.onSurfaceVariant
+                            else MaterialTheme.colorScheme.onSurface
+                        )
+                        Spacer(Modifier.height(3.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = "${med.subtitleText()} · ${entry.completedCount}/${entry.doses.size}",
+                                style = MaterialTheme.typography.bodyMedium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f, fill = false)
+                            )
+                            if (routineStreak >= 2) {
+                                Spacer(Modifier.width(8.dp))
+                                Surface(
+                                    shape = RoundedCornerShape(50),
+                                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                    ) {
+                                        Icon(
+                                            Icons.Outlined.LocalFireDepartment,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(13.dp)
+                                        )
+                                        Spacer(Modifier.width(2.dp))
+                                        Text(
+                                            text = stringResource(R.string.routine_streak_short, routineStreak),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Spacer(Modifier.width(10.dp))
+
+                    Column(horizontalAlignment = Alignment.End) {
+                        if (targetDose != null) {
+                            val pillColor = if (isNextDue) coral else accent
+                            Text(
+                                text = formatTime(targetDose),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isNextDue) coral else MaterialTheme.colorScheme.onSurface
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            Surface(
+                                onClick = { onQuickDone(targetDose) },
+                                shape = RoundedCornerShape(50),
+                                color = pillColor.copy(alpha = 0.15f)
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Outlined.Check,
+                                        contentDescription = null,
+                                        tint = pillColor,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(
+                                        text = stringResource(R.string.action_done),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = pillColor
+                                    )
+                                }
+                            }
+                        } else {
+                            StatusChip(
+                                status = if (allDone) DoseStatus.TAKEN else DoseStatus.SKIPPED,
+                                isRoutine = true
+                            )
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(12.dp))
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.12f))
+                Spacer(Modifier.height(10.dp))
+
+                // All scheduled times for today: past/done greyed out, upcoming colored.
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    val nextUpId = nextUpcoming?.id
+                    entry.doses.forEach { slotDose ->
+                        val visual = classifyTimeSlot(slotDose, nextUpId, now)
+                        RoutineTimeChip(
+                            dose = slotDose,
+                            visual = visual,
+                            accent = accent,
+                            highlightColor = if (isNextDue) coral else accent,
+                            onClick = { onSlotClick(slotDose) }
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RoutineTimeChip(
+    dose: DoseLog,
+    visual: TimeSlotVisual,
+    accent: Color,
+    highlightColor: Color,
+    onClick: () -> Unit
+) {
+    val bgColor: Color
+    val textColor: Color
+    val border: BorderStroke?
+    val bold: Boolean
+
+    when (visual) {
+        TimeSlotVisual.DONE -> {
+            bgColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f)
+            textColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f)
+            border = null
+            bold = false
+        }
+        TimeSlotVisual.PAST_OR_SKIPPED -> {
+            bgColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.48f)
+            textColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.52f)
+            border = null
+            bold = false
+        }
+        TimeSlotVisual.NEXT_UPCOMING -> {
+            bgColor = highlightColor.copy(alpha = 0.18f)
+            textColor = highlightColor
+            border = BorderStroke(1.2.dp, highlightColor.copy(alpha = 0.70f))
+            bold = true
+        }
+        TimeSlotVisual.UPCOMING -> {
+            bgColor = accent.copy(alpha = 0.13f)
+            textColor = accent
+            border = BorderStroke(1.dp, accent.copy(alpha = 0.30f))
+            bold = true
+        }
+    }
+
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(50),
+        color = bgColor,
+        border = border
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp)
+        ) {
+            if (visual == TimeSlotVisual.DONE) {
+                Icon(
+                    Icons.Outlined.Check,
+                    contentDescription = null,
+                    tint = textColor,
+                    modifier = Modifier.size(13.dp)
+                )
+                Spacer(Modifier.width(3.dp))
+            }
+            Text(
+                text = formatTime(dose),
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = if (bold) FontWeight.SemiBold else FontWeight.Normal,
+                color = textColor
+            )
         }
     }
 }
