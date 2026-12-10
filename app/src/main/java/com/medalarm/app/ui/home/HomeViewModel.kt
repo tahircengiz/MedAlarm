@@ -7,6 +7,7 @@ import com.medalarm.app.domain.model.Medication
 import com.medalarm.app.domain.model.SwipeAction
 import com.medalarm.app.domain.repository.DoseLogRepository
 import com.medalarm.app.domain.repository.MedicationRepository
+import com.medalarm.app.domain.repository.RoutineDailyLogRepository
 import com.medalarm.app.domain.repository.SettingsRepository
 import com.medalarm.app.domain.usecase.AlarmRegistrar
 import com.medalarm.app.domain.usecase.MarkDoseTakenUseCase
@@ -39,6 +40,8 @@ data class HomeUiState(
     val filter: ItemFilter = ItemFilter.ALL,
     val medications: List<Medication> = emptyList(),
     val doses: List<DoseLog> = emptyList(),
+    /** Quick-logged extra counts per routine id on [selectedDate]. */
+    val routineExtraCounts: Map<Long, Int> = emptyMap(),
     val routineStreaks: Map<Long, Int> = emptyMap(),
     /** Completion ratios (0f..1f) for the last 7 days (oldest → today) under the current filter. */
     val last7DaysRatio: List<Float> = emptyList(),
@@ -54,6 +57,7 @@ data class HomeUiState(
 class HomeViewModel @Inject constructor(
     medicationRepository: MedicationRepository,
     private val doseLogRepository: DoseLogRepository,
+    private val routineDailyLogRepository: RoutineDailyLogRepository,
     private val settingsRepository: SettingsRepository,
     private val systemHealthChecker: SystemHealthChecker,
     private val oemAutostartHelper: OemAutostartHelper,
@@ -78,6 +82,15 @@ class HomeViewModel @Inject constructor(
         doseLogRepository.observeRange(start, end)
     }
 
+    private val recentRoutineExtrasFlow = run {
+        val today = LocalDate.now()
+        routineDailyLogRepository.observeRange(today.minusDays(STREAK_LOOKBACK_DAYS), today)
+    }
+
+    private val selectedDayExtrasFlow = _selectedDate.flatMapLatest { date ->
+        routineDailyLogRepository.observeForDate(date)
+    }
+
     val uiState: StateFlow<HomeUiState> = combine(
         combine(
             medicationRepository.observeActive(),
@@ -91,43 +104,61 @@ class HomeViewModel @Inject constructor(
             _filter,
             streakLogsFlow
         ) { meds, doses, date, filter, recentLogs ->
-            val byId = meds.associateBy { it.id }
-            val filteredDoses = doses
-                .filter { dose ->
-                    val med = byId[dose.medicationId] ?: return@filter false
-                    filter.matches(med.itemKind)
-                }
-                .sortedBy { it.scheduledAt }
-            val routineIds = meds.filter { it.isRoutine }.map { it.id }.toSet()
-            val streaks = streakCalculator.computeCurrentStreaks(recentLogs, routineIds)
-            val zone = ZoneId.systemDefault()
-            val today = LocalDate.now(zone)
-            val recentByDay = recentLogs
-                .filter { log ->
-                    val med = byId[log.medicationId] ?: return@filter false
-                    filter.matches(med.itemKind)
-                }
-                .groupBy { it.scheduledAt.atZone(zone).toLocalDate() }
-            val last7 = (6L downTo 0L).map { offset ->
-                val dayLogs = recentByDay[today.minusDays(offset)].orEmpty()
-                if (dayLogs.isEmpty()) 0f
-                else dayLogs.count { it.status == com.medalarm.app.domain.model.DoseStatus.TAKEN }.toFloat() / dayLogs.size
-            }
-            HomeUiState(
-                selectedDate = date,
-                filter = filter,
-                medications = meds,
-                doses = filteredDoses,
-                routineStreaks = streaks,
-                last7DaysRatio = last7,
-                hasMedications = meds.any { it.isMedication },
-                hasRoutines = routineIds.isNotEmpty()
-            )
+            BaseHomeData(meds, doses, date, filter, recentLogs)
         },
+        selectedDayExtrasFlow,
+        recentRoutineExtrasFlow,
         _healthReport,
         settingsRepository.settings
-    ) { base, health, settings ->
-        base.copy(
+    ) { base, selectedExtras, recentExtras, health, settings ->
+        val meds = base.meds
+        val doses = base.doses
+        val date = base.date
+        val filter = base.filter
+        val recentLogs = base.recentLogs
+        val byId = meds.associateBy { it.id }
+        val filteredDoses = doses
+            .filter { dose ->
+                val med = byId[dose.medicationId] ?: return@filter false
+                filter.matches(med.itemKind)
+            }
+            .sortedBy { it.scheduledAt }
+        val routineIds = meds.filter { it.isRoutine }.map { it.id }.toSet()
+        val dailyGoalsById = meds
+            .filter { it.hasDailyGoal }
+            .associate { it.id to it.dailyGoalTarget!! }
+        val extrasByRoutine = recentExtras
+            .groupBy { it.medicationId }
+            .mapValues { (_, list) -> list.associate { it.date to it.extraCount } }
+        val streaks = streakCalculator.computeCurrentStreaks(
+            logs = recentLogs,
+            routineIds = routineIds,
+            dailyGoalsById = dailyGoalsById,
+            extraCountsByRoutine = extrasByRoutine
+        )
+        val zone = ZoneId.systemDefault()
+        val today = LocalDate.now(zone)
+        val recentByDay = recentLogs
+            .filter { log ->
+                val med = byId[log.medicationId] ?: return@filter false
+                filter.matches(med.itemKind)
+            }
+            .groupBy { it.scheduledAt.atZone(zone).toLocalDate() }
+        val last7 = (6L downTo 0L).map { offset ->
+            val dayLogs = recentByDay[today.minusDays(offset)].orEmpty()
+            if (dayLogs.isEmpty()) 0f
+            else dayLogs.count { it.status == com.medalarm.app.domain.model.DoseStatus.TAKEN }.toFloat() / dayLogs.size
+        }
+        HomeUiState(
+            selectedDate = date,
+            filter = filter,
+            medications = meds,
+            doses = filteredDoses,
+            routineExtraCounts = selectedExtras,
+            routineStreaks = streaks,
+            last7DaysRatio = last7,
+            hasMedications = meds.any { it.isMedication },
+            hasRoutines = routineIds.isNotEmpty(),
             healthReport = health,
             swipeRightAction = settings.swipeRightAction,
             swipeLeftAction = settings.swipeLeftAction
@@ -190,6 +221,11 @@ class HomeViewModel @Inject constructor(
         revertDoseUseCase(doseLogId)
     }
 
+    /** Adjusts the quick-logged daily goal counter (+1 / -1) for [medicationId] on the selected date. */
+    fun adjustRoutineGoal(medicationId: Long, delta: Int) = viewModelScope.launch {
+        routineDailyLogRepository.adjustExtraCount(medicationId, _selectedDate.value, delta)
+    }
+
     /** Dispatches a configured swipe gesture to the matching dose action. */
     fun performSwipeAction(doseLogId: Long, action: SwipeAction) {
         when (action) {
@@ -199,6 +235,14 @@ class HomeViewModel @Inject constructor(
             SwipeAction.NONE -> Unit
         }
     }
+
+    private data class BaseHomeData(
+        val meds: List<Medication>,
+        val doses: List<DoseLog>,
+        val date: LocalDate,
+        val filter: ItemFilter,
+        val recentLogs: List<DoseLog>
+    )
 
     private companion object {
         const val STREAK_LOOKBACK_DAYS = 60L

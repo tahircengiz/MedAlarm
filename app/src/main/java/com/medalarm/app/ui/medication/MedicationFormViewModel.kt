@@ -79,6 +79,9 @@ data class MedicationFormState(
     val trackStock: Boolean = false,
     val stockAmountRaw: String = "",
     val stockThresholdRaw: String = "",
+    val trackDailyGoal: Boolean = false,
+    val dailyGoalTargetRaw: String = "8",
+    val dailyGoalUnit: String = "",
     val notes: String = "",
     val isLoading: Boolean = false,
     val isSaving: Boolean = false,
@@ -87,10 +90,12 @@ data class MedicationFormState(
     val isRoutine: Boolean get() = itemKind == ItemKind.ROUTINE
     val nameError: Boolean get() = name.isBlank()
     val dosageError: Boolean get() = !isRoutine && (dosageRaw.toFloatOrNull()?.let { it <= 0f } ?: true)
+    val dailyGoalError: Boolean
+        get() = isRoutine && trackDailyGoal && (dailyGoalTargetRaw.toIntOrNull()?.let { it <= 0 } ?: true)
     val schedulesError: Boolean get() = schedules.isEmpty() || schedules.any { !it.isValid }
 
     val canSave: Boolean
-        get() = !nameError && !dosageError && !schedulesError && !isSaving
+        get() = !nameError && !dosageError && !dailyGoalError && !schedulesError && !isSaving
 }
 
 @HiltViewModel
@@ -160,6 +165,8 @@ class MedicationFormViewModel @Inject constructor(
                         },
                         // One-time meds are due on a single day; pin end == start.
                         endDate = if (!isRoutine && oneTimeArg) it.startDate else it.endDate,
+                        trackDailyGoal = template?.defaultDailyGoalTarget != null,
+                        dailyGoalTargetRaw = template?.defaultDailyGoalTarget?.toString() ?: "8",
                         stockThresholdRaw = defaults.defaultLowStockThreshold.toCleanString()
                     )
                 }
@@ -190,6 +197,9 @@ class MedicationFormViewModel @Inject constructor(
                         stockAmountRaw = med.stockAmount?.toCleanString().orEmpty(),
                         stockThresholdRaw = med.stockThreshold?.toCleanString()
                             ?: defaults.defaultLowStockThreshold.toCleanString(),
+                        trackDailyGoal = med.hasDailyGoal,
+                        dailyGoalTargetRaw = med.dailyGoalTarget?.toString() ?: "8",
+                        dailyGoalUnit = med.dailyGoalUnit.orEmpty(),
                         notes = med.notes.orEmpty(),
                         // A saved medication whose window is a single day is a one-time med.
                         isOneTime = !med.isRoutine && med.endDate != null && med.endDate == med.startDate,
@@ -200,12 +210,13 @@ class MedicationFormViewModel @Inject constructor(
         }
     }
 
-    /** Applies localized name + default note from the selected routine preset once. */
-    fun applyTemplateText(title: String, defaultNote: String?) = update { s ->
+    /** Applies localized name + default note + goal unit from the selected routine preset once. */
+    fun applyTemplateText(title: String, defaultNote: String?, defaultGoalUnit: String? = null) = update { s ->
         if (s.pendingTemplateKey == null) s
         else s.copy(
             name = if (s.name.isBlank()) title else s.name,
             notes = if (s.notes.isBlank()) defaultNote.orEmpty() else s.notes,
+            dailyGoalUnit = if (s.dailyGoalUnit.isBlank()) defaultGoalUnit.orEmpty() else s.dailyGoalUnit,
             pendingTemplateKey = null
         )
     }
@@ -391,6 +402,8 @@ class MedicationFormViewModel @Inject constructor(
                             endDate = if (current.isRoutine) null else current.endDate,
                             stockAmount = if (!current.isRoutine && current.trackStock) current.stockAmountRaw.toFloatOrNull() else null,
                             stockThreshold = if (!current.isRoutine && current.trackStock) current.stockThresholdRaw.toFloatOrNull() else null,
+                            dailyGoalTarget = if (current.isRoutine && current.trackDailyGoal) current.dailyGoalTargetRaw.toIntOrNull() else null,
+                            dailyGoalUnit = if (current.isRoutine && current.trackDailyGoal) current.dailyGoalUnit.trim().takeIf { it.isNotEmpty() } else null,
                             updatedAt = now
                         )
                     )
@@ -433,6 +446,8 @@ class MedicationFormViewModel @Inject constructor(
         endDate = if (isRoutine) null else endDate,
         stockAmount = if (!isRoutine && trackStock) stockAmountRaw.toFloatOrNull() else null,
         stockThreshold = if (!isRoutine && trackStock) stockThresholdRaw.toFloatOrNull() else null,
+        dailyGoalTarget = if (isRoutine && trackDailyGoal) dailyGoalTargetRaw.toIntOrNull() else null,
+        dailyGoalUnit = if (isRoutine && trackDailyGoal) dailyGoalUnit.trim().takeIf { it.isNotEmpty() } else null,
         createdAt = now,
         updatedAt = now
     )

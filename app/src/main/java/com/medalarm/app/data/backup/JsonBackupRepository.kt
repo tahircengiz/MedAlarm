@@ -6,9 +6,11 @@ import com.medalarm.app.BuildConfig
 import com.medalarm.app.data.local.MedAlarmDatabase
 import com.medalarm.app.data.local.dao.DoseLogDao
 import com.medalarm.app.data.local.dao.MedicationDao
+import com.medalarm.app.data.local.dao.RoutineDailyLogDao
 import com.medalarm.app.data.local.dao.ScheduleDao
 import com.medalarm.app.data.local.entity.DoseLogEntity
 import com.medalarm.app.data.local.entity.MedicationEntity
+import com.medalarm.app.data.local.entity.RoutineDailyLogEntity
 import com.medalarm.app.data.local.entity.ScheduleEntity
 import com.medalarm.app.domain.repository.SettingsRepository
 import androidx.room.withTransaction
@@ -35,6 +37,7 @@ class JsonBackupRepository @Inject constructor(
     private val medicationDao: MedicationDao,
     private val scheduleDao: ScheduleDao,
     private val doseLogDao: DoseLogDao,
+    private val routineDailyLogDao: RoutineDailyLogDao,
     private val settingsRepository: SettingsRepository
 ) {
 
@@ -55,6 +58,7 @@ class JsonBackupRepository @Inject constructor(
                 startInclusive = 0L,
                 endExclusive = now.toEpochMilli() + ONE_YEAR_MILLIS
             ).first()
+            val routineDailyLogs = routineDailyLogDao.getAll()
             val settings = settingsRepository.get()
 
             val file = BackupFile(
@@ -63,6 +67,7 @@ class JsonBackupRepository @Inject constructor(
                 medications = meds.map { it.toDto() },
                 schedules = schedules.map { it.toDto() },
                 doseLogs = doseLogs.map { it.toDto() },
+                routineDailyLogs = routineDailyLogs.map { it.toDto() },
                 settings = SettingsDto(
                     language = settings.language.name,
                     themeMode = settings.themeMode.name,
@@ -105,6 +110,9 @@ class JsonBackupRepository @Inject constructor(
                 file.medications.forEach { medicationDao.insert(it.toEntity()) }
                 file.schedules.forEach { scheduleDao.insert(it.toEntity()) }
                 doseLogDao.insertAll(file.doseLogs.map { it.toEntity() })
+                if (file.routineDailyLogs.isNotEmpty()) {
+                    routineDailyLogDao.insertAll(file.routineDailyLogs.map { it.toEntity() })
+                }
                 Unit
             }
         }
@@ -134,6 +142,8 @@ private fun MedicationEntity.toDto() = MedicationDto(
     stockThreshold = stockThreshold,
     lowStockNotified = lowStockNotified,
     isActive = isActive,
+    dailyGoalTarget = dailyGoalTarget,
+    dailyGoalUnit = dailyGoalUnit,
     createdAt = createdAt.toString(),
     updatedAt = updatedAt.toString()
 )
@@ -154,7 +164,23 @@ private fun MedicationDto.toEntity() = MedicationEntity(
     stockThreshold = stockThreshold,
     lowStockNotified = lowStockNotified,
     isActive = isActive,
+    dailyGoalTarget = dailyGoalTarget,
+    dailyGoalUnit = dailyGoalUnit,
     createdAt = Instant.parse(createdAt),
+    updatedAt = Instant.parse(updatedAt)
+)
+
+private fun RoutineDailyLogEntity.toDto() = RoutineDailyLogDto(
+    medicationId = medicationId,
+    date = date.toString(),
+    extraCount = extraCount,
+    updatedAt = updatedAt.toString()
+)
+
+private fun RoutineDailyLogDto.toEntity() = RoutineDailyLogEntity(
+    medicationId = medicationId,
+    date = LocalDate.parse(date),
+    extraCount = extraCount,
     updatedAt = Instant.parse(updatedAt)
 )
 

@@ -109,6 +109,7 @@ import com.medalarm.app.ui.common.ItemFilterRow
 import com.medalarm.app.ui.common.MedicationPhotoBox
 import com.medalarm.app.ui.common.ProgressRing
 import com.medalarm.app.ui.common.RoutineCatalog
+import com.medalarm.app.ui.common.RoutineGoalCounterRow
 import com.medalarm.app.ui.common.auraHeroBrush
 import com.medalarm.app.ui.common.rememberMedicationPhoto
 import com.medalarm.app.ui.common.resolveMedicationColor
@@ -258,6 +259,7 @@ fun HomeScreen(
                     DoseList(
                         medications = state.medications,
                         doses = state.doses,
+                        routineExtraCounts = state.routineExtraCounts,
                         routineStreaks = state.routineStreaks,
                         filter = state.filter,
                         hasRoutines = state.hasRoutines,
@@ -268,6 +270,7 @@ fun HomeScreen(
                         onQuickDone = { dose, med ->
                             performQuickAction(dose, med, SwipeAction.TAKEN)
                         },
+                        onAdjustRoutineGoal = viewModel::adjustRoutineGoal,
                         onDoseClick = { actionDose = it },
                         onOpenMedication = onOpenMedication,
                         onQuickAddRoutine = { showRoutineTemplates = true },
@@ -680,6 +683,7 @@ private fun EmptyState(onAdd: () -> Unit) {
 private fun DoseList(
     medications: List<Medication>,
     doses: List<DoseLog>,
+    routineExtraCounts: Map<Long, Int>,
     routineStreaks: Map<Long, Int>,
     filter: ItemFilter,
     hasRoutines: Boolean,
@@ -688,6 +692,7 @@ private fun DoseList(
     swipeLeftAction: SwipeAction,
     onSwipeAction: (DoseLog, Medication, SwipeAction) -> Unit,
     onQuickDone: (DoseLog, Medication) -> Unit,
+    onAdjustRoutineGoal: (Long, Int) -> Unit,
     onDoseClick: (DoseLog) -> Unit,
     onOpenMedication: (Long) -> Unit,
     onQuickAddRoutine: () -> Unit,
@@ -695,7 +700,12 @@ private fun DoseList(
 ) {
     val byId = remember(medications) { medications.associateBy { it.id } }
     val now = remember(doses) { Instant.now() }
-    val entries = remember(doses, byId, now) { buildHomeTimelineEntries(doses, byId, now = now) }
+    val goalRoutines = remember(medications, filter) {
+        medications.filter { it.hasDailyGoal && filter.matches(it.itemKind) }
+    }
+    val entries = remember(doses, byId, now, goalRoutines) {
+        buildHomeTimelineEntries(doses, byId, now = now, extraGoalRoutines = goalRoutines)
+    }
     // The next dose still awaiting action — highlighted with the warm coral Soft Aura spotlight.
     val nextDueId = remember(doses, now) {
         doses.firstOrNull {
@@ -706,7 +716,7 @@ private fun DoseList(
         }?.id
     }
 
-    if (doses.isEmpty()) {
+    if (entries.isEmpty()) {
         Box(modifier = Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 val emptyMessage = when {
@@ -763,9 +773,12 @@ private fun DoseList(
                         GroupedRoutineCard(
                             entry = entry,
                             now = now,
+                            extraCount = routineExtraCounts[entry.medication.id] ?: 0,
                             routineStreak = routineStreaks[entry.medication.id] ?: 0,
                             isNextDue = entry.doses.any { it.id == nextDueId },
                             onQuickDone = { targetDose -> onQuickDone(targetDose, entry.medication) },
+                            onIncrementGoal = { onAdjustRoutineGoal(entry.medication.id, +1) },
+                            onDecrementGoal = { onAdjustRoutineGoal(entry.medication.id, -1) },
                             onSlotClick = onDoseClick,
                             onOpenRoutine = { onOpenMedication(entry.medication.id) }
                         )
@@ -785,9 +798,12 @@ private fun DoseList(
 private fun GroupedRoutineCard(
     entry: HomeTimelineEntry.GroupedRoutine,
     now: Instant,
+    extraCount: Int,
     routineStreak: Int,
     isNextDue: Boolean,
     onQuickDone: (DoseLog) -> Unit,
+    onIncrementGoal: () -> Unit,
+    onDecrementGoal: () -> Unit,
     onSlotClick: (DoseLog) -> Unit,
     onOpenRoutine: () -> Unit
 ) {
@@ -796,7 +812,13 @@ private fun GroupedRoutineCard(
     val coral = MaterialTheme.colorScheme.tertiary
     val nextUpcoming = entry.nextUpcomingDose(now)
     val targetDose = nextUpcoming ?: entry.primaryActionableDose
-    val allDone = entry.completedCount == entry.doses.size
+    val goalTarget = med.dailyGoalTarget?.takeIf { med.hasDailyGoal }
+    val totalGoalCount = entry.completedCount + extraCount
+    val allDone = if (goalTarget != null) {
+        totalGoalCount >= goalTarget
+    } else {
+        entry.doses.isNotEmpty() && entry.completedCount == entry.doses.size
+    }
 
     // Swallow horizontal drags on the card so interacting with it never shifts the day.
     Box(Modifier.pointerInput(Unit) { detectHorizontalDragGestures { change, _ -> change.consume() } }) {
@@ -857,8 +879,13 @@ private fun GroupedRoutineCard(
                         )
                         Spacer(Modifier.height(3.dp))
                         Row(verticalAlignment = Alignment.CenterVertically) {
+                            val subtitle = if (goalTarget != null) {
+                                med.subtitleText()
+                            } else {
+                                "${med.subtitleText()} · ${entry.completedCount}/${entry.doses.size}"
+                            }
                             Text(
-                                text = "${med.subtitleText()} · ${entry.completedCount}/${entry.doses.size}",
+                                text = subtitle,
                                 style = MaterialTheme.typography.bodyMedium,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -929,7 +956,7 @@ private fun GroupedRoutineCard(
                                     )
                                 }
                             }
-                        } else {
+                        } else if (entry.doses.isNotEmpty() || allDone) {
                             StatusChip(
                                 status = if (allDone) DoseStatus.TAKEN else DoseStatus.SKIPPED,
                                 isRoutine = true
@@ -938,26 +965,41 @@ private fun GroupedRoutineCard(
                     }
                 }
 
-                Spacer(Modifier.height(12.dp))
-                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.12f))
-                Spacer(Modifier.height(10.dp))
+                if (goalTarget != null) {
+                    Spacer(Modifier.height(12.dp))
+                    RoutineGoalCounterRow(
+                        currentCount = totalGoalCount,
+                        targetCount = goalTarget,
+                        unit = med.dailyGoalUnit,
+                        canDecrement = extraCount > 0,
+                        accent = accent,
+                        onIncrement = onIncrementGoal,
+                        onDecrement = onDecrementGoal
+                    )
+                }
 
-                // All scheduled times for today: past/done greyed out, upcoming colored.
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    val nextUpId = nextUpcoming?.id
-                    entry.doses.forEach { slotDose ->
-                        val visual = classifyTimeSlot(slotDose, nextUpId, now)
-                        RoutineTimeChip(
-                            dose = slotDose,
-                            visual = visual,
-                            accent = accent,
-                            highlightColor = if (isNextDue) coral else accent,
-                            onClick = { onSlotClick(slotDose) }
-                        )
+                if (entry.doses.isNotEmpty()) {
+                    Spacer(Modifier.height(12.dp))
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.12f))
+                    Spacer(Modifier.height(10.dp))
+
+                    // All scheduled times for today: past/done greyed out, upcoming colored.
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        val nextUpId = nextUpcoming?.id
+                        entry.doses.forEach { slotDose ->
+                            val visual = classifyTimeSlot(slotDose, nextUpId, now)
+                            RoutineTimeChip(
+                                dose = slotDose,
+                                visual = visual,
+                                accent = accent,
+                                highlightColor = if (isNextDue) coral else accent,
+                                onClick = { onSlotClick(slotDose) }
+                            )
+                        }
                     }
                 }
             }

@@ -87,4 +87,28 @@ class HomeTimelineTest {
         assertThat(classifyTimeSlot(nextUpcoming, nextUpcoming.id, now)).isEqualTo(TimeSlotVisual.NEXT_UPCOMING)
         assertThat(classifyTimeSlot(laterUpcoming, nextUpcoming.id, now)).isEqualTo(TimeSlotVisual.UPCOMING)
     }
+
+    @Test
+    fun `routine with daily goal renders as GroupedRoutine even with 1 or 0 scheduled doses`() {
+        val singleGoal = med(10, "Su iç", ItemKind.ROUTINE).copy(dailyGoalTarget = 8, dailyGoalUnit = "bardak")
+        val restDayGoal = med(11, "Esneme", ItemKind.ROUTINE).copy(dailyGoalTarget = 4, dailyGoalUnit = "kez")
+        val medsById = listOf(singleGoal, restDayGoal).associateBy { it.id }
+
+        val doses = listOf(
+            dose(100, 10, "2026-12-10T10:00:00Z", DoseStatus.TAKEN)
+        )
+        val entries = buildHomeTimelineEntries(
+            doses = doses,
+            medicationsById = medsById,
+            now = now,
+            extraGoalRoutines = listOf(singleGoal, restDayGoal)
+        )
+        assertThat(entries).hasSize(2)
+        val first = entries[0] as HomeTimelineEntry.GroupedRoutine
+        val second = entries[1] as HomeTimelineEntry.GroupedRoutine
+        assertThat(first.medication.id).isEqualTo(10L)
+        assertThat(first.doses).hasSize(1)
+        assertThat(second.medication.id).isEqualTo(11L)
+        assertThat(second.doses).isEmpty()
+    }
 }

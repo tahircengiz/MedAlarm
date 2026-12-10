@@ -65,6 +65,7 @@ import com.medalarm.app.domain.model.Medication
 import com.medalarm.app.domain.model.Schedule
 import com.medalarm.app.ui.common.MedicationPhotoBox
 import com.medalarm.app.ui.common.RoutineCatalog
+import com.medalarm.app.ui.common.RoutineGoalCounterRow
 import com.medalarm.app.ui.common.localizedLabel
 import com.medalarm.app.ui.common.rememberMedicationPhoto
 import com.medalarm.app.ui.common.resolveMedicationColor
@@ -123,6 +124,17 @@ fun MedicationDetailScreen(
         ) {
             HeaderCard(med)
             Spacer(Modifier.height(16.dp))
+
+            if (med.hasDailyGoal) {
+                RoutineGoalDetailCard(
+                    medication = med,
+                    currentCount = state.todayTakenCount + state.todayExtraCount,
+                    canDecrement = state.todayExtraCount > 0,
+                    onIncrement = { viewModel.adjustTodayGoal(+1) },
+                    onDecrement = { viewModel.adjustTodayGoal(-1) }
+                )
+                Spacer(Modifier.height(16.dp))
+            }
 
             state.streak?.let { streak ->
                 RoutineStreakCard(streak)
@@ -392,6 +404,39 @@ fun MedicationDetailScreen(
                 }
             }
         )
+    }
+}
+
+@Composable
+private fun RoutineGoalDetailCard(
+    medication: Medication,
+    currentCount: Int,
+    canDecrement: Boolean,
+    onIncrement: () -> Unit,
+    onDecrement: () -> Unit
+) {
+    val target = medication.dailyGoalTarget ?: return
+    val accent = resolveMedicationColor(medication.colorHex)
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(22.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.12f))
+    ) {
+        Column(modifier = Modifier.padding(18.dp)) {
+            SectionLabel(stringResource(R.string.routine_goal_today_title))
+            Spacer(Modifier.height(10.dp))
+            RoutineGoalCounterRow(
+                currentCount = currentCount,
+                targetCount = target,
+                unit = medication.dailyGoalUnit,
+                canDecrement = canDecrement,
+                accent = accent,
+                onIncrement = onIncrement,
+                onDecrement = onDecrement
+            )
+        }
     }
 }
 

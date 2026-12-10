@@ -43,9 +43,15 @@ data class Medication(
      *  doses are scheduled. */
     val isActive: Boolean = true,
 
+    /** Optional daily numeric goal for routines (e.g. 8 glasses of water). Null = off. */
+    val dailyGoalTarget: Int? = null,
+    /** Optional unit label for [dailyGoalTarget] (e.g. "bardak", "dk", "kez"). */
+    val dailyGoalUnit: String? = null,
+
     val createdAt: Instant,
     val updatedAt: Instant
 ) {
     val isRoutine: Boolean get() = itemKind == ItemKind.ROUTINE
     val isMedication: Boolean get() = itemKind == ItemKind.MEDICATION
+    val hasDailyGoal: Boolean get() = isRoutine && (dailyGoalTarget ?: 0) > 0
 }

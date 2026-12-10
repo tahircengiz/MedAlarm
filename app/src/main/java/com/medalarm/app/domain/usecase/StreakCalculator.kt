@@ -54,22 +54,44 @@ class StreakCalculator @Inject constructor() {
     fun compute(
         logs: List<DoseLog>,
         today: LocalDate = LocalDate.now(),
-        zone: ZoneId = ZoneId.systemDefault()
+        zone: ZoneId = ZoneId.systemDefault(),
+        dailyGoalTarget: Int? = null,
+        extraCountsByDate: Map<LocalDate, Int> = emptyMap()
     ): StreakSummary {
         val byDate: Map<LocalDate, List<DoseLog>> = logs
             .groupBy { it.scheduledAt.atZone(zone).toLocalDate() }
             .filterKeys { !it.isAfter(today) }
 
-        val scheduledDates = byDate.keys.sorted()
+        val activeExtraDates = extraCountsByDate
+            .filter { (date, count) -> !date.isAfter(today) && count > 0 }
+            .keys
 
-        // Current streak: walk scheduled days backward from most recent.
+        val scheduledDates = (byDate.keys + activeExtraDates).sorted()
+        val goal = dailyGoalTarget?.takeIf { it > 0 }
+
+        fun isDayComplete(date: LocalDate): Boolean {
+            val dayLogs = byDate[date].orEmpty()
+            val takenCount = dayLogs.count { it.status == DoseStatus.TAKEN }
+            val extra = extraCountsByDate[date] ?: 0
+            if (goal != null && takenCount + extra >= goal) return true
+            return dayLogs.isNotEmpty() && dayLogs.all { it.status == DoseStatus.TAKEN }
+        }
+
+        fun isTodayStillOpen(date: LocalDate): Boolean {
+            if (date != today) return false
+            val dayLogs = byDate[date].orEmpty()
+            if (dayLogs.any { it.status == DoseStatus.PENDING || it.status == DoseStatus.SNOOZED }) {
+                return true
+            }
+            return goal != null && (extraCountsByDate[date] ?: 0) > 0
+        }
+
+        // Current streak: walk scheduled/active days backward from most recent.
         var currentStreak = 0
         for (date in scheduledDates.asReversed()) {
-            val dayLogs = byDate.getValue(date)
-            val allTaken = dayLogs.all { it.status == DoseStatus.TAKEN }
-            if (allTaken) {
+            if (isDayComplete(date)) {
                 currentStreak++
-            } else if (date == today && dayLogs.any { it.status == DoseStatus.PENDING || it.status == DoseStatus.SNOOZED }) {
+            } else if (isTodayStillOpen(date)) {
                 // Today is still underway — don't break yesterday's streak yet.
                 continue
             } else {
@@ -81,11 +103,10 @@ class StreakCalculator @Inject constructor() {
         var bestStreak = 0
         var run = 0
         for (date in scheduledDates) {
-            val dayLogs = byDate.getValue(date)
-            if (dayLogs.all { it.status == DoseStatus.TAKEN }) {
+            if (isDayComplete(date)) {
                 run++
                 if (run > bestStreak) bestStreak = run
-            } else if (date == today && dayLogs.any { it.status == DoseStatus.PENDING || it.status == DoseStatus.SNOOZED }) {
+            } else if (isTodayStillOpen(date)) {
                 // Today still open — ignore for best calculation.
             } else {
                 run = 0
@@ -94,11 +115,12 @@ class StreakCalculator @Inject constructor() {
 
         val last7Days = (6L downTo 0L).map { offset ->
             val date = today.minusDays(offset)
-            val dayLogs = byDate[date]
+            val dayLogs = byDate[date].orEmpty()
+            val extra = extraCountsByDate[date] ?: 0
             val completion = when {
-                dayLogs.isNullOrEmpty() -> DayCompletion.NONE
-                dayLogs.all { it.status == DoseStatus.TAKEN } -> DayCompletion.COMPLETE
-                dayLogs.any { it.status == DoseStatus.TAKEN } -> DayCompletion.PARTIAL
+                dayLogs.isEmpty() && extra <= 0 -> DayCompletion.NONE
+                isDayComplete(date) -> DayCompletion.COMPLETE
+                dayLogs.any { it.status == DoseStatus.TAKEN } || extra > 0 -> DayCompletion.PARTIAL
                 date == today && dayLogs.any { it.status == DoseStatus.PENDING || it.status == DoseStatus.SNOOZED } ->
                     DayCompletion.PENDING
                 else -> DayCompletion.MISSED
@@ -118,12 +140,20 @@ class StreakCalculator @Inject constructor() {
         logs: List<DoseLog>,
         routineIds: Set<Long>,
         today: LocalDate = LocalDate.now(),
-        zone: ZoneId = ZoneId.systemDefault()
+        zone: ZoneId = ZoneId.systemDefault(),
+        dailyGoalsById: Map<Long, Int> = emptyMap(),
+        extraCountsByRoutine: Map<Long, Map<LocalDate, Int>> = emptyMap()
     ): Map<Long, Int> {
         if (routineIds.isEmpty()) return emptyMap()
         val grouped = logs.filter { it.medicationId in routineIds }.groupBy { it.medicationId }
         return routineIds.associateWith { id ->
-            compute(grouped[id].orEmpty(), today = today, zone = zone).currentStreak
+            compute(
+                logs = grouped[id].orEmpty(),
+                today = today,
+                zone = zone,
+                dailyGoalTarget = dailyGoalsById[id],
+                extraCountsByDate = extraCountsByRoutine[id].orEmpty()
+            ).currentStreak
         }
     }
 }

@@ -103,7 +103,8 @@ fun MedicationFormScreen(
         val template = RoutineCatalog.templateFor(state.pendingTemplateKey) ?: return@LaunchedEffect
         val title = context.getString(template.titleRes)
         val note = template.defaultNoteRes?.let { context.getString(it) }
-        viewModel.applyTemplateText(title, note)
+        val goalUnit = template.defaultDailyGoalUnitRes?.let { context.getString(it) }
+        viewModel.applyTemplateText(title, note, goalUnit)
     }
 
     val titleRes = when {
@@ -144,6 +145,7 @@ fun MedicationFormScreen(
             item { BasicsSection(state, viewModel) }
             when {
                 state.isRoutine -> {
+                    item { DailyGoalSection(state, viewModel) }
                     item { ScheduleSection(state, viewModel, showMealRelation = false) }
                     item { NotesSection(state, viewModel) }
                 }
@@ -957,6 +959,82 @@ private fun StockSection(state: MedicationFormState, vm: MedicationFormViewModel
                     singleLine = true,
                     modifier = Modifier.weight(1f)
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DailyGoalSection(state: MedicationFormState, vm: MedicationFormViewModel) {
+    Column {
+        SectionLabel(stringResource(R.string.routine_goal_section))
+        Spacer(Modifier.height(6.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(
+                checked = state.trackDailyGoal,
+                onCheckedChange = { checked -> vm.update { it.copy(trackDailyGoal = checked) } }
+            )
+            Text(
+                stringResource(R.string.routine_goal_enable),
+                style = MaterialTheme.typography.bodyLarge
+            )
+        }
+        Text(
+            stringResource(R.string.routine_goal_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 12.dp)
+        )
+        if (state.trackDailyGoal) {
+            Spacer(Modifier.height(12.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                OutlinedTextField(
+                    value = state.dailyGoalTargetRaw,
+                    onValueChange = { v ->
+                        vm.update { it.copy(dailyGoalTargetRaw = v.filter(Char::isDigit).take(4)) }
+                    },
+                    label = { Text(stringResource(R.string.routine_goal_target_label)) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                    isError = state.dailyGoalError,
+                    supportingText = {
+                        if (state.dailyGoalError) {
+                            Text(stringResource(R.string.routine_goal_target_invalid))
+                        }
+                    },
+                    modifier = Modifier.weight(1f)
+                )
+                OutlinedTextField(
+                    value = state.dailyGoalUnit,
+                    onValueChange = { v -> vm.update { it.copy(dailyGoalUnit = v.take(20)) } },
+                    label = { Text(stringResource(R.string.routine_goal_unit_label)) },
+                    placeholder = { Text(stringResource(R.string.routine_goal_unit_hint)) },
+                    singleLine = true,
+                    modifier = Modifier.weight(1.2f)
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+            val unitPresets = listOf(
+                stringResource(R.string.routine_goal_unit_glass),
+                stringResource(R.string.routine_goal_unit_times),
+                stringResource(R.string.routine_goal_unit_min),
+                stringResource(R.string.routine_goal_unit_ml),
+                stringResource(R.string.routine_goal_unit_steps)
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                unitPresets.forEach { preset ->
+                    FilterChip(
+                        selected = state.dailyGoalUnit.equals(preset, ignoreCase = true),
+                        onClick = { vm.update { it.copy(dailyGoalUnit = preset) } },
+                        label = { Text(preset) }
+                    )
+                }
             }
         }
     }

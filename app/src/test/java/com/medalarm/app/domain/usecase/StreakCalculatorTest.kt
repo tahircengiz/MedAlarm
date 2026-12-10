@@ -101,4 +101,28 @@ class StreakCalculatorTest {
         val map = calc.computeCurrentStreaks(logs, routineIds = setOf(10, 20), today = today, zone = zone)
         assertThat(map).containsExactly(10L, 2, 20L, 0)
     }
+
+    @Test
+    fun `daily goal reached via extra quick logs completes day and counts toward streak`() {
+        val logs = listOf(
+            // Yesterday: 1 scheduled TAKEN + 1 SKIPPED, plus 7 extra quick-logged = 8/8 -> COMPLETE
+            log(today.minusDays(1), 9, status = DoseStatus.TAKEN),
+            log(today.minusDays(1), 11, status = DoseStatus.SKIPPED),
+            // Today: 0 scheduled reminders, 8 extra quick-logged -> COMPLETE
+        )
+        val extras = mapOf(
+            today.minusDays(1) to 7,
+            today to 8
+        )
+        val summary = calc.compute(
+            logs = logs,
+            today = today,
+            zone = zone,
+            dailyGoalTarget = 8,
+            extraCountsByDate = extras
+        )
+        assertThat(summary.currentStreak).isEqualTo(2)
+        assertThat(summary.bestStreak).isEqualTo(2)
+        assertThat(summary.last7Days.last().completion).isEqualTo(DayCompletion.COMPLETE)
+    }
 }

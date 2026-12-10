@@ -24,6 +24,8 @@ data class MedicationEntity(
     val stockThreshold: Float? = null,
     val lowStockNotified: Boolean = false,
     val isActive: Boolean = true,
+    val dailyGoalTarget: Int? = null,
+    val dailyGoalUnit: String? = null,
     val createdAt: Instant,
     val updatedAt: Instant
 )

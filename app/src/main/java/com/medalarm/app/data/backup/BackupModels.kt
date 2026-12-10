@@ -22,6 +22,7 @@ data class BackupFile(
     val medications: List<MedicationDto>,
     val schedules: List<ScheduleDto>,
     val doseLogs: List<DoseLogDto>,
+    val routineDailyLogs: List<RoutineDailyLogDto> = emptyList(),
     val settings: SettingsDto
 ) {
     companion object {
@@ -48,7 +49,17 @@ data class MedicationDto(
     val stockThreshold: Float? = null,
     val lowStockNotified: Boolean = false,
     val isActive: Boolean = true,
+    val dailyGoalTarget: Int? = null,
+    val dailyGoalUnit: String? = null,
     val createdAt: String,
+    val updatedAt: String
+)
+
+@Serializable
+data class RoutineDailyLogDto(
+    val medicationId: Long,
+    val date: String,
+    val extraCount: Int,
     val updatedAt: String
 )
 

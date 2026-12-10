@@ -4,10 +4,12 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.medalarm.app.data.image.MedicationPhotoStore
+import com.medalarm.app.domain.model.DoseStatus
 import com.medalarm.app.domain.model.Medication
 import com.medalarm.app.domain.model.Schedule
 import com.medalarm.app.domain.repository.DoseLogRepository
 import com.medalarm.app.domain.repository.MedicationRepository
+import com.medalarm.app.domain.repository.RoutineDailyLogRepository
 import com.medalarm.app.domain.usecase.AlarmRegistrar
 import com.medalarm.app.domain.usecase.GenerateUpcomingDosesUseCase
 import com.medalarm.app.domain.usecase.StreakCalculator
@@ -28,6 +30,9 @@ data class MedicationDetailUiState(
     val medication: Medication? = null,
     val schedules: List<Schedule> = emptyList(),
     val streak: StreakSummary? = null,
+    /** Today's scheduled TAKEN count + quick-logged extra count for goal-enabled routines. */
+    val todayTakenCount: Int = 0,
+    val todayExtraCount: Int = 0,
     val isLoading: Boolean = true
 )
 
@@ -36,6 +41,7 @@ class MedicationDetailViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val medicationRepository: MedicationRepository,
     private val doseLogRepository: DoseLogRepository,
+    private val routineDailyLogRepository: RoutineDailyLogRepository,
     private val generateUpcomingDosesUseCase: GenerateUpcomingDosesUseCase,
     private val streakCalculator: StreakCalculator,
     private val alarmRegistrar: AlarmRegistrar,
@@ -53,13 +59,36 @@ class MedicationDetailViewModel @Inject constructor(
         doseLogRepository.observeRangeForMedication(medicationId, start, end)
     }
 
+    private val recentExtrasFlow = run {
+        val today = LocalDate.now()
+        routineDailyLogRepository.observeRangeForMedication(
+            medicationId,
+            today.minusDays(STREAK_LOOKBACK_DAYS),
+            today
+        )
+    }
+
     val uiState: StateFlow<MedicationDetailUiState> = combine(
         medicationRepository.observe(medicationId),
         medicationRepository.observeSchedules(medicationId),
-        recentLogsFlow
-    ) { med, schedules, recentLogs ->
+        recentLogsFlow,
+        recentExtrasFlow
+    ) { med, schedules, recentLogs, recentExtras ->
+        val zone = ZoneId.systemDefault()
+        val today = LocalDate.now(zone)
+        val extrasByDate = recentExtras.associate { it.date to it.extraCount }
+        val todayTaken = recentLogs.count {
+            it.status == DoseStatus.TAKEN && it.scheduledAt.atZone(zone).toLocalDate() == today
+        }
+        val todayExtra = extrasByDate[today] ?: 0
         val streak = if (med?.isRoutine == true) {
-            streakCalculator.compute(recentLogs)
+            streakCalculator.compute(
+                logs = recentLogs,
+                today = today,
+                zone = zone,
+                dailyGoalTarget = med.dailyGoalTarget,
+                extraCountsByDate = extrasByDate
+            )
         } else {
             null
         }
@@ -67,6 +96,8 @@ class MedicationDetailViewModel @Inject constructor(
             medication = med,
             schedules = schedules,
             streak = streak,
+            todayTakenCount = todayTaken,
+            todayExtraCount = todayExtra,
             isLoading = false
         )
     }.stateIn(
@@ -119,6 +150,12 @@ class MedicationDetailViewModel @Inject constructor(
         if (amount < 0f) return
         viewModelScope.launch {
             medicationRepository.setStock(medicationId, amount)
+        }
+    }
+
+    fun adjustTodayGoal(delta: Int) {
+        viewModelScope.launch {
+            routineDailyLogRepository.adjustExtraCount(medicationId, LocalDate.now(), delta)
         }
     }
 

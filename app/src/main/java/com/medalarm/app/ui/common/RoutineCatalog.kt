@@ -57,7 +57,9 @@ data class RoutineTemplate(
     val defaultTimes: List<LocalTime> = emptyList(),
     val intervalHours: Int? = null,
     val intervalStartTime: LocalTime? = null,
-    val intervalEndTime: LocalTime? = null
+    val intervalEndTime: LocalTime? = null,
+    val defaultDailyGoalTarget: Int? = null,
+    @StringRes val defaultDailyGoalUnitRes: Int? = null
 )
 
 object RoutineCatalog {
@@ -95,7 +97,9 @@ object RoutineCatalog {
             scheduleType = ScheduleType.INTERVAL_HOURS,
             intervalHours = 2,
             intervalStartTime = LocalTime.of(9, 0),
-            intervalEndTime = LocalTime.of(21, 0)
+            intervalEndTime = LocalTime.of(21, 0),
+            defaultDailyGoalTarget = 8,
+            defaultDailyGoalUnitRes = R.string.routine_goal_unit_glass
         ),
         RoutineTemplate(
             key = "exercise",
@@ -125,7 +129,9 @@ object RoutineCatalog {
             scheduleType = ScheduleType.INTERVAL_HOURS,
             intervalHours = 3,
             intervalStartTime = LocalTime.of(10, 0),
-            intervalEndTime = LocalTime.of(19, 0)
+            intervalEndTime = LocalTime.of(19, 0),
+            defaultDailyGoalTarget = 4,
+            defaultDailyGoalUnitRes = R.string.routine_goal_unit_times
         ),
         RoutineTemplate(
             key = "meditation",

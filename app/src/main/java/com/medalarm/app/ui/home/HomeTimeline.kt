@@ -44,7 +44,8 @@ sealed interface HomeTimelineEntry {
 
         /**
          * Places the routine card at its next upcoming actionable time when one exists,
-         * otherwise at its earliest actionable time, otherwise at its last time of the day.
+         * otherwise at its earliest actionable time, otherwise at its last time of the day,
+         * or at the end of the day if the routine has a daily goal with no scheduled doses today.
          */
         fun sortTimeAt(now: Instant): Instant {
             val upcomingActionable = doses.firstOrNull {
@@ -53,7 +54,8 @@ sealed interface HomeTimelineEntry {
             }
             return upcomingActionable?.scheduledAt
                 ?: primaryActionableDose?.scheduledAt
-                ?: doses.last().scheduledAt
+                ?: doses.lastOrNull()?.scheduledAt
+                ?: Instant.MAX
         }
 
         /** Next upcoming (not yet passed) actionable slot, used to highlight the active chip. */
@@ -93,12 +95,14 @@ fun classifyTimeSlot(
 
 /**
  * Transforms a day's sorted [doses] into [HomeTimelineEntry] items, collapsing any
- * routine with 2+ occurrences on that day into a single [HomeTimelineEntry.GroupedRoutine].
+ * routine with 2+ occurrences on that day (or any routine with a daily goal counter)
+ * into a single [HomeTimelineEntry.GroupedRoutine].
  */
 fun buildHomeTimelineEntries(
     doses: List<DoseLog>,
     medicationsById: Map<Long, Medication>,
-    now: Instant = Instant.now()
+    now: Instant = Instant.now(),
+    extraGoalRoutines: List<Medication> = emptyList()
 ): List<HomeTimelineEntry> {
     val entries = mutableListOf<Pair<Instant, HomeTimelineEntry>>()
     val routineBuckets = linkedMapOf<Long, MutableList<DoseLog>>()
@@ -114,12 +118,21 @@ fun buildHomeTimelineEntries(
 
     routineBuckets.forEach { (medId, list) ->
         val med = medicationsById[medId] ?: return@forEach
-        if (list.size >= 2) {
+        if (list.size >= 2 || med.hasDailyGoal) {
             val grouped = HomeTimelineEntry.GroupedRoutine(med, list.sortedBy { it.scheduledAt })
             entries += grouped.sortTimeAt(now) to grouped
         } else {
             val only = list.first()
             entries += only.scheduledAt to HomeTimelineEntry.SingleDose(only, med)
+        }
+    }
+
+    // Active goal-enabled routines with 0 scheduled doses on this day (e.g. rest day)
+    // still appear so the user can quick-log with +1.
+    extraGoalRoutines.forEach { med ->
+        if (med.hasDailyGoal && med.id !in routineBuckets) {
+            val grouped = HomeTimelineEntry.GroupedRoutine(med, emptyList())
+            entries += grouped.sortTimeAt(now) to grouped
         }
     }
 

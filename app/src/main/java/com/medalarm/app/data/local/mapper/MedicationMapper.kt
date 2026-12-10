@@ -19,6 +19,8 @@ internal fun MedicationEntity.toDomain(): Medication = Medication(
     stockThreshold = stockThreshold,
     lowStockNotified = lowStockNotified,
     isActive = isActive,
+    dailyGoalTarget = dailyGoalTarget,
+    dailyGoalUnit = dailyGoalUnit,
     createdAt = createdAt,
     updatedAt = updatedAt
 )
@@ -39,6 +41,8 @@ internal fun Medication.toEntity(): MedicationEntity = MedicationEntity(
     stockThreshold = stockThreshold,
     lowStockNotified = lowStockNotified,
     isActive = isActive,
+    dailyGoalTarget = dailyGoalTarget,
+    dailyGoalUnit = dailyGoalUnit,
     createdAt = createdAt,
     updatedAt = updatedAt
 )

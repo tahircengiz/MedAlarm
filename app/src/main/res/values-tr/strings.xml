@@ -377,4 +377,25 @@
     <string name="history_status_missed">Kaçırıldı</string>
     <string name="history_status_snoozed">Ertelendi</string>
     <string name="history_status_pending">Bekliyor</string>
+
+    <!-- Günlük rutin hedef sayacı -->
+    <string name="routine_goal_section">Günlük hedef sayacı</string>
+    <string name="routine_goal_enable">Günlük hedef takip et (örn. 8 bardak)</string>
+    <string name="routine_goal_hint">Kartta hızlı +1 sayacı gösterir; hatırlatma saati gelmeden yaptıklarını da tek dokunuşla ekleyebilirsin.</string>
+    <string name="routine_goal_target_label">Günlük hedef</string>
+    <string name="routine_goal_target_invalid">Pozitif bir sayı gir</string>
+    <string name="routine_goal_unit_label">Birim (isteğe bağlı)</string>
+    <string name="routine_goal_unit_hint">örn. bardak, dk, kez</string>
+    <string name="routine_goal_unit_glass">bardak</string>
+    <string name="routine_goal_unit_times">kez</string>
+    <string name="routine_goal_unit_min">dk</string>
+    <string name="routine_goal_unit_ml">ml</string>
+    <string name="routine_goal_unit_steps">set</string>
+    <string name="routine_goal_progress">%1$d / %2$d %3$s</string>
+    <string name="routine_goal_progress_no_unit">%1$d / %2$d</string>
+    <string name="routine_goal_reached">Hedef tamam!</string>
+    <string name="routine_goal_plus_one">+1</string>
+    <string name="routine_goal_minus_one_desc">1 azalt</string>
+    <string name="routine_goal_plus_one_desc">1 ekle</string>
+    <string name="routine_goal_today_title">Bugünkü hedef</string>
 </resources>
