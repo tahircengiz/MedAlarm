@@ -73,7 +73,11 @@
 
     <string name="channel_medication_alarm_name">İlaç hatırlatmaları</string>
     <string name="channel_medication_alarm_description">İlaç alma zamanı için yüksek öncelikli hatırlatmalar.</string>
-    <string name="channel_routine_reminder_name">Günlük rutinler</string>
+    <string name="channel_routine_water_name">Su içme hatırlatmaları</string>
+    <string name="channel_routine_water_description">Su içme rutinleri için damla sesli hatırlatma.</string>
+    <string name="channel_routine_exercise_name">Egzersiz ve hareket hatırlatmaları</string>
+    <string name="channel_routine_exercise_description">Egzersiz, yürüyüş ve esneme rutinleri için kısa zil sesi.</string>
+    <string name="channel_routine_reminder_name">Diğer günlük rutinler</string>
     <string name="channel_routine_reminder_description">Su içme, egzersiz gibi günlük wellness rutinleri için sakin hatırlatmalar.</string>
     <string name="channel_low_stock_name">Stok uyarıları</string>
     <string name="channel_low_stock_description">İlacın bitmek üzere olduğunu hatırlatır.</string>
@@ -295,8 +299,11 @@
     <string name="settings_low_stock_default">Varsayılan düşük stok eşiği</string>
 
     <string name="add_med_color">Renk</string>
-    <string name="settings_notification_sound">İlaç bildirim sesi ve titreşim</string>
-    <string name="settings_routine_notification_sound">Rutin bildirim sesi ve titreşim</string>
+    <string name="settings_notification_sound">İlaç sesi (kutu sallama)</string>
+    <string name="settings_water_notification_sound">Su rutini sesi (damla)</string>
+    <string name="settings_exercise_notification_sound">Egzersiz rutini sesi (zil)</string>
+    <string name="settings_routine_notification_sound">Diğer rutinlerin bildirim sesi</string>
+    <string name="settings_preview_sound">Sesi dinle</string>
     <string name="settings_notification_sound_hint">İlaç hatırlatma kanalının sistem ayarlarını açar.</string>
     <string name="settings_version_beta">Beta</string>
 

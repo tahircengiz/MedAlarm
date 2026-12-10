@@ -64,11 +64,7 @@ class NotificationHelper @Inject constructor(
             }
         }
 
-        val channelId = if (isRoutine) {
-            NotificationChannels.ID_ROUTINE_REMINDER
-        } else {
-            NotificationChannels.ID_MEDICATION_ALARM
-        }
+        val channelId = NotificationChannels.channelIdFor(medication)
         val primaryActionLabel = if (isRoutine) {
             context.getString(R.string.action_done)
         } else {

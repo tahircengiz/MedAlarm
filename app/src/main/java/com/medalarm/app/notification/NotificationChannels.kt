@@ -4,15 +4,37 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
 import android.media.AudioAttributes
+import android.net.Uri
+import androidx.annotation.RawRes
 import androidx.core.content.getSystemService
 import com.medalarm.app.R
+import com.medalarm.app.domain.model.ItemKind
+import com.medalarm.app.domain.model.Medication
+import com.medalarm.app.ui.common.RoutineCatalog
 
+/**
+ * Notification channels with distinct offline CC0 sounds embedded in `res/raw/`:
+ * - Medication (`sound_medication_pill.ogg`): pill bottle shake (Freesound #762399, CC0)
+ * - Water routine (`sound_routine_water.ogg`): water drop (Freesound #273870, CC0)
+ * - Exercise/walk/stretch (`sound_routine_exercise.ogg`): gym/service bell ding (Freesound #879808, CC0)
+ *
+ * Because Android 8+ locks a channel's sound at creation time, introducing a new
+ * bundled sound uses a versioned channel ID and deletes the superseded legacy ID.
+ */
 object NotificationChannels {
 
-    /** High-importance channel for actual dose reminders. */
-    const val ID_MEDICATION_ALARM = "medication_alarm"
+    private const val LEGACY_ID_MEDICATION_ALARM = "medication_alarm"
 
-    /** Calmer default-importance channel for daily wellness routines (water, exercise, ...). */
+    /** High-importance channel for medication dose reminders (pill bottle shake sound). */
+    const val ID_MEDICATION_ALARM = "medication_alarm_v2"
+
+    /** Dedicated channel for water intake routines (water droplet sound). */
+    const val ID_ROUTINE_WATER = "routine_water_v1"
+
+    /** Dedicated channel for exercise / walk / stretch routines (short bell ding). */
+    const val ID_ROUTINE_EXERCISE = "routine_exercise_v1"
+
+    /** Calmer default-importance channel for other daily wellness routines. */
     const val ID_ROUTINE_REMINDER = "routine_reminder"
 
     /** Default-importance channel for stock-running-out reminders. */
@@ -24,12 +46,45 @@ object NotificationChannels {
      */
     const val ID_SYSTEM_HEALTH = "system_health"
 
+    private val EXERCISE_ICON_KEYS = setOf(
+        RoutineCatalog.ICON_EXERCISE,
+        RoutineCatalog.ICON_WALK,
+        RoutineCatalog.ICON_STRETCH
+    )
+
+    /** Resolves which notification channel should fire for a medication or routine. */
+    fun channelIdFor(medication: Medication): String =
+        channelIdFor(medication.itemKind, medication.iconKey)
+
+    fun channelIdFor(itemKind: ItemKind, iconKey: String?): String = when {
+        itemKind == ItemKind.MEDICATION -> ID_MEDICATION_ALARM
+        iconKey == RoutineCatalog.ICON_WATER -> ID_ROUTINE_WATER
+        iconKey in EXERCISE_ICON_KEYS -> ID_ROUTINE_EXERCISE
+        else -> ID_ROUTINE_REMINDER
+    }
+
+    fun rawSoundUri(context: Context, @RawRes rawResId: Int): Uri =
+        Uri.parse("android.resource://${context.packageName}/$rawResId")
+
     /**
      * Creates all channels. Safe to call repeatedly — Android merges by ID.
      * Call from [com.medalarm.app.MedAlarmApplication.onCreate].
      */
     fun createAll(context: Context) {
         val nm = context.getSystemService<NotificationManager>() ?: return
+
+        // Remove the old default-sound medication channel so Settings doesn't show duplicates.
+        nm.deleteNotificationChannel(LEGACY_ID_MEDICATION_ALARM)
+
+        val alarmAudioAttrs = AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_ALARM)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+            .build()
+
+        val routineAudioAttrs = AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+            .build()
 
         nm.createNotificationChannel(
             NotificationChannel(
@@ -41,13 +96,33 @@ object NotificationChannels {
                 enableVibration(true)
                 setBypassDnd(false)
                 lockscreenVisibility = NotificationManager.IMPORTANCE_HIGH
-                setSound(
-                    android.provider.Settings.System.DEFAULT_NOTIFICATION_URI,
-                    AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_ALARM)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                        .build()
-                )
+                setSound(rawSoundUri(context, R.raw.sound_medication_pill), alarmAudioAttrs)
+            }
+        )
+
+        nm.createNotificationChannel(
+            NotificationChannel(
+                ID_ROUTINE_WATER,
+                context.getString(R.string.channel_routine_water_name),
+                NotificationManager.IMPORTANCE_DEFAULT
+            ).apply {
+                description = context.getString(R.string.channel_routine_water_description)
+                enableVibration(true)
+                setBypassDnd(false)
+                setSound(rawSoundUri(context, R.raw.sound_routine_water), routineAudioAttrs)
+            }
+        )
+
+        nm.createNotificationChannel(
+            NotificationChannel(
+                ID_ROUTINE_EXERCISE,
+                context.getString(R.string.channel_routine_exercise_name),
+                NotificationManager.IMPORTANCE_DEFAULT
+            ).apply {
+                description = context.getString(R.string.channel_routine_exercise_description)
+                enableVibration(true)
+                setBypassDnd(false)
+                setSound(rawSoundUri(context, R.raw.sound_routine_exercise), routineAudioAttrs)
             }
         )
 
@@ -62,10 +137,7 @@ object NotificationChannels {
                 setBypassDnd(false)
                 setSound(
                     android.provider.Settings.System.DEFAULT_NOTIFICATION_URI,
-                    AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_NOTIFICATION)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                        .build()
+                    routineAudioAttrs
                 )
             }
         )

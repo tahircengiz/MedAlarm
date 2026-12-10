@@ -14,10 +14,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import android.content.Intent
+import android.media.MediaPlayer
 import android.provider.Settings as AndroidSettings
+import androidx.annotation.RawRes
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.outlined.Backup
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Code
@@ -42,8 +45,12 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -73,7 +80,7 @@ fun SettingsScreen(
                 title = { Text(stringResource(R.string.settings_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.Outlined.ArrowBack, contentDescription = null)
+                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = null)
                     }
                 }
             )
@@ -227,6 +234,37 @@ private fun swipeActionOptions(): List<Pair<SwipeAction, String>> = listOf(
 @Composable
 private fun RemindersSection(s: UserSettings, vm: SettingsViewModel) {
     val ctx = LocalContext.current
+    var activePlayer by remember { mutableStateOf<MediaPlayer?>(null) }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            runCatching { activePlayer?.release() }
+            activePlayer = null
+        }
+    }
+
+    fun previewRawSound(@RawRes rawResId: Int) {
+        runCatching { activePlayer?.release() }
+        activePlayer = runCatching {
+            MediaPlayer.create(ctx, rawResId)?.apply {
+                setOnCompletionListener { mp ->
+                    runCatching { mp.release() }
+                    if (activePlayer === mp) activePlayer = null
+                }
+                start()
+            }
+        }.getOrNull()
+    }
+
+    fun openChannelSettings(channelId: String) {
+        val intent = Intent(AndroidSettings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).apply {
+            putExtra(AndroidSettings.EXTRA_APP_PACKAGE, ctx.packageName)
+            putExtra(AndroidSettings.EXTRA_CHANNEL_ID, channelId)
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK
+        }
+        runCatching { ctx.startActivity(intent) }
+    }
+
     Column {
         SectionHeader(stringResource(R.string.settings_section_reminders), Icons.Outlined.NotificationsActive)
 
@@ -243,28 +281,25 @@ private fun RemindersSection(s: UserSettings, vm: SettingsViewModel) {
 
         // Notification sound — Android 8+ only allows changing channel sound via
         // system settings UI (channel sound is immutable after creation).
-        // Deep-link straight there for both medication and routine channels.
-        NavigationRow(
+        // Each custom channel also has a quick inline preview button.
+        SoundChannelRow(
             label = stringResource(R.string.settings_notification_sound),
-            onClick = {
-                val intent = Intent(AndroidSettings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).apply {
-                    putExtra(AndroidSettings.EXTRA_APP_PACKAGE, ctx.packageName)
-                    putExtra(AndroidSettings.EXTRA_CHANNEL_ID, NotificationChannels.ID_MEDICATION_ALARM)
-                    flags = Intent.FLAG_ACTIVITY_NEW_TASK
-                }
-                runCatching { ctx.startActivity(intent) }
-            }
+            onPreview = { previewRawSound(R.raw.sound_medication_pill) },
+            onOpenSettings = { openChannelSettings(NotificationChannels.ID_MEDICATION_ALARM) }
+        )
+        SoundChannelRow(
+            label = stringResource(R.string.settings_water_notification_sound),
+            onPreview = { previewRawSound(R.raw.sound_routine_water) },
+            onOpenSettings = { openChannelSettings(NotificationChannels.ID_ROUTINE_WATER) }
+        )
+        SoundChannelRow(
+            label = stringResource(R.string.settings_exercise_notification_sound),
+            onPreview = { previewRawSound(R.raw.sound_routine_exercise) },
+            onOpenSettings = { openChannelSettings(NotificationChannels.ID_ROUTINE_EXERCISE) }
         )
         NavigationRow(
             label = stringResource(R.string.settings_routine_notification_sound),
-            onClick = {
-                val intent = Intent(AndroidSettings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).apply {
-                    putExtra(AndroidSettings.EXTRA_APP_PACKAGE, ctx.packageName)
-                    putExtra(AndroidSettings.EXTRA_CHANNEL_ID, NotificationChannels.ID_ROUTINE_REMINDER)
-                    flags = Intent.FLAG_ACTIVITY_NEW_TASK
-                }
-                runCatching { ctx.startActivity(intent) }
-            }
+            onClick = { openChannelSettings(NotificationChannels.ID_ROUTINE_REMINDER) }
         )
 
         Spacer(Modifier.height(8.dp))
@@ -460,6 +495,42 @@ private fun SliderRow(
             valueRange = range,
             steps = steps
         )
+    }
+}
+
+@Composable
+private fun SoundChannelRow(
+    label: String,
+    onPreview: () -> Unit,
+    onOpenSettings: () -> Unit
+) {
+    Surface(
+        onClick = onOpenSettings,
+        color = MaterialTheme.colorScheme.surface,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 24.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+            IconButton(onClick = onPreview) {
+                Icon(
+                    Icons.AutoMirrored.Outlined.VolumeUp,
+                    contentDescription = stringResource(R.string.settings_preview_sound),
+                    tint = MaterialTheme.colorScheme.primary
+                )
+            }
+            Icon(
+                Icons.Outlined.ChevronRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp)
+            )
+            Spacer(Modifier.width(12.dp))
+        }
     }
 }
 

@@ -62,8 +62,11 @@
     <string name="settings_language_en">English</string>
 
     <string name="add_med_color">Accent color</string>
-    <string name="settings_notification_sound">Medication notification sound &amp; vibration</string>
-    <string name="settings_routine_notification_sound">Routine notification sound &amp; vibration</string>
+    <string name="settings_notification_sound">Medication sound (pill bottle)</string>
+    <string name="settings_water_notification_sound">Water routine sound (droplet)</string>
+    <string name="settings_exercise_notification_sound">Exercise routine sound (bell)</string>
+    <string name="settings_routine_notification_sound">Other routines sound</string>
+    <string name="settings_preview_sound">Preview sound</string>
     <string name="settings_notification_sound_hint">Opens system settings for the medication reminder channel.</string>
     <string name="settings_version_beta">Beta</string>
 
@@ -96,7 +99,11 @@
     <!-- Notification channels -->
     <string name="channel_medication_alarm_name">Medication reminders</string>
     <string name="channel_medication_alarm_description">High-priority reminders to take your medication.</string>
-    <string name="channel_routine_reminder_name">Daily routines</string>
+    <string name="channel_routine_water_name">Water reminders</string>
+    <string name="channel_routine_water_description">Water drop sound for drinking water routines.</string>
+    <string name="channel_routine_exercise_name">Exercise &amp; activity reminders</string>
+    <string name="channel_routine_exercise_description">Short bell sound for exercise, walk, and stretch routines.</string>
+    <string name="channel_routine_reminder_name">Other daily routines</string>
     <string name="channel_routine_reminder_description">Gentle reminders for daily wellness habits like water and exercise.</string>
     <string name="channel_low_stock_name">Low stock warnings</string>
     <string name="channel_low_stock_description">Reminds you when a medication is about to run out.</string>
