@@ -2,8 +2,11 @@ package com.medalarm.app.notification
 
 import com.google.common.truth.Truth.assertThat
 import com.medalarm.app.domain.model.ItemKind
+import com.medalarm.app.domain.model.UserSettings
 import com.medalarm.app.ui.common.RoutineCatalog
 import org.junit.jupiter.api.Test
+import java.time.LocalDate
+import java.time.LocalTime
 
 class NotificationChannelsTest {
 
@@ -39,5 +42,65 @@ class NotificationChannelsTest {
             .isEqualTo(NotificationChannels.ID_ROUTINE_REMINDER)
         assertThat(NotificationChannels.channelIdFor(ItemKind.ROUTINE, null))
             .isEqualTo(NotificationChannels.ID_ROUTINE_REMINDER)
+    }
+
+    @Test
+    fun `quiet hours silences routines but never silences medications`() {
+        assertThat(
+            NotificationChannels.channelIdFor(
+                itemKind = ItemKind.ROUTINE,
+                iconKey = RoutineCatalog.ICON_WATER,
+                quietHoursActive = true
+            )
+        ).isEqualTo(NotificationChannels.ID_ROUTINE_SILENT)
+
+        assertThat(
+            NotificationChannels.channelIdFor(
+                itemKind = ItemKind.MEDICATION,
+                iconKey = null,
+                quietHoursActive = true
+            )
+        ).isEqualTo(NotificationChannels.ID_MEDICATION_ALARM)
+    }
+
+    @Test
+    fun `per-item soundKey overrides automatic channel selection`() {
+        assertThat(
+            NotificationChannels.channelIdFor(
+                itemKind = ItemKind.ROUTINE,
+                iconKey = RoutineCatalog.ICON_MEDITATION,
+                soundKey = NotificationChannels.SOUND_WATER
+            )
+        ).isEqualTo(NotificationChannels.ID_ROUTINE_WATER)
+
+        assertThat(
+            NotificationChannels.channelIdFor(
+                itemKind = ItemKind.ROUTINE,
+                iconKey = RoutineCatalog.ICON_WATER,
+                soundKey = NotificationChannels.SOUND_SILENT
+            )
+        ).isEqualTo(NotificationChannels.ID_ROUTINE_SILENT)
+    }
+
+    @Test
+    fun `UserSettings quiet hours and vacation mode evaluate windows accurately`() {
+        val overnight = UserSettings(
+            quietHoursEnabled = true,
+            quietHoursStartMinute = 23 * 60,
+            quietHoursEndMinute = 7 * 60
+        )
+        assertThat(overnight.isInQuietHours(LocalTime.of(23, 30))).isTrue()
+        assertThat(overnight.isInQuietHours(LocalTime.of(3, 0))).isTrue()
+        assertThat(overnight.isInQuietHours(LocalTime.of(7, 0))).isFalse()
+        assertThat(overnight.isInQuietHours(LocalTime.of(14, 0))).isFalse()
+
+        val today = LocalDate.of(2026, 12, 10)
+        val vacation = UserSettings(
+            vacationModeEnabled = true,
+            vacationUntilEpochDay = today.plusDays(2).toEpochDay()
+        )
+        assertThat(vacation.isVacationActiveOn(today)).isTrue()
+        assertThat(vacation.isVacationActiveOn(today.plusDays(2))).isTrue()
+        assertThat(vacation.isVacationActiveOn(today.plusDays(3))).isFalse()
     }
 }

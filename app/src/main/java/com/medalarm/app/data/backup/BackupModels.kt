@@ -51,6 +51,8 @@ data class MedicationDto(
     val isActive: Boolean = true,
     val dailyGoalTarget: Int? = null,
     val dailyGoalUnit: String? = null,
+    val soundKey: String? = null,
+    val pausedUntil: String? = null,
     val createdAt: String,
     val updatedAt: String
 )
@@ -103,5 +105,10 @@ data class SettingsDto(
     val defaultLowStockThreshold: Float = 5f,
     val swipeRightAction: String = "TAKEN",
     val swipeLeftAction: String = "SNOOZE",
-    val largeTextMode: Boolean = false
+    val largeTextMode: Boolean = false,
+    val quietHoursEnabled: Boolean = false,
+    val quietHoursStartMinute: Int = 23 * 60,
+    val quietHoursEndMinute: Int = 7 * 60,
+    val vacationModeEnabled: Boolean = false,
+    val vacationUntilEpochDay: Long? = null
 )

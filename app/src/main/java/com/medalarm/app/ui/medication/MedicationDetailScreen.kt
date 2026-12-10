@@ -28,7 +28,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.PhotoCamera
@@ -45,6 +45,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -70,6 +71,7 @@ import com.medalarm.app.ui.common.localizedLabel
 import com.medalarm.app.ui.common.rememberMedicationPhoto
 import com.medalarm.app.ui.common.resolveMedicationColor
 import com.medalarm.app.ui.common.subtitleText
+import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
@@ -86,10 +88,15 @@ fun MedicationDetailScreen(
     var showEditStock by remember { mutableStateOf(false) }
     var showPhotoViewer by remember { mutableStateOf(false) }
     var confirmPhotoDelete by remember { mutableStateOf(false) }
+    var showPauseChooser by remember { mutableStateOf(false) }
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background
+                ),
                 title = {
                     val isRoutine = state.medication?.isRoutine == true
                     Text(
@@ -100,7 +107,7 @@ fun MedicationDetailScreen(
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.Outlined.ArrowBack, contentDescription = null)
+                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = null)
                     }
                 },
                 actions = {
@@ -235,16 +242,90 @@ fun MedicationDetailScreen(
             }
 
             Spacer(Modifier.height(24.dp))
+            val isTempPaused = med.isTemporarilyPausedOn()
+            if (isTempPaused && med.pausedUntil != null) {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = stringResource(
+                            R.string.med_paused_until_badge,
+                            med.pausedUntil.format(DATE_FMT)
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+                    )
+                }
+                Spacer(Modifier.height(10.dp))
+            }
             OutlinedButton(
-                onClick = { viewModel.togglePause() },
+                onClick = {
+                    if (!med.isActive || isTempPaused) {
+                        viewModel.resume()
+                    } else {
+                        showPauseChooser = true
+                    }
+                },
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
-                    if (med.isActive) stringResource(R.string.med_pause)
-                    else stringResource(R.string.med_resume)
+                    if (!med.isActive || isTempPaused) stringResource(R.string.med_resume)
+                    else stringResource(R.string.med_pause)
                 )
             }
         }
+    }
+
+    if (showPauseChooser) {
+        val med = state.medication
+        val today = LocalDate.now()
+        AlertDialog(
+            onDismissRequest = { showPauseChooser = false },
+            title = { Text(stringResource(R.string.med_pause_dialog_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.med_pause_dialog_body, med?.name.orEmpty()))
+                    Spacer(Modifier.height(4.dp))
+                    OutlinedButton(
+                        onClick = {
+                            showPauseChooser = false
+                            viewModel.pause(today)
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text(stringResource(R.string.med_pause_today)) }
+                    OutlinedButton(
+                        onClick = {
+                            showPauseChooser = false
+                            viewModel.pause(today.plusDays(2))
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text(stringResource(R.string.med_pause_3_days)) }
+                    OutlinedButton(
+                        onClick = {
+                            showPauseChooser = false
+                            viewModel.pause(today.plusDays(6))
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text(stringResource(R.string.med_pause_7_days)) }
+                    OutlinedButton(
+                        onClick = {
+                            showPauseChooser = false
+                            viewModel.pause(null)
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text(stringResource(R.string.med_pause_indefinite)) }
+                }
+            },
+            confirmButton = {},
+            dismissButton = {
+                TextButton(onClick = { showPauseChooser = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        )
     }
 
     if (confirmDelete) {

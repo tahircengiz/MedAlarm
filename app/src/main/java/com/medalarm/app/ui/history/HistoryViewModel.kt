@@ -34,7 +34,8 @@ data class HistoryUiState(
     val medications: Map<Long, Medication> = emptyMap(),
     val buckets: List<HistoryDayBucket> = emptyList(),
     val takenCount: Int = 0,
-    val totalCount: Int = 0
+    val totalCount: Int = 0,
+    val insights: HistoryInsights = HistoryInsights()
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -47,17 +48,27 @@ class HistoryViewModel @Inject constructor(
     private val selectedRange = MutableStateFlow(HistoryRange.SEVEN)
     private val selectedFilter = MutableStateFlow(ItemFilter.ALL)
 
+    private val last30DaysLogsFlow = run {
+        val (start, end) = rangeBounds(HistoryRange.THIRTY)
+        doseLogRepository.observeRange(start, end)
+    }
+
     val uiState: StateFlow<HistoryUiState> = combine(
         medicationRepository.observeAll(),
         selectedRange.flatMapLatest { range ->
             val (start, end) = rangeBounds(range)
             doseLogRepository.observeRange(start, end)
         },
+        last30DaysLogsFlow,
         selectedRange,
         selectedFilter
-    ) { meds, doses, range, filter ->
+    ) { meds, doses, last30Logs, range, filter ->
         val byId = meds.associateBy { it.id }
         val filtered = doses.filter { dose ->
+            val med = byId[dose.medicationId] ?: return@filter false
+            filter.matches(med.itemKind)
+        }
+        val filteredLast30 = last30Logs.filter { dose ->
             val med = byId[dose.medicationId] ?: return@filter false
             filter.matches(med.itemKind)
         }
@@ -69,13 +80,19 @@ class HistoryViewModel @Inject constructor(
         // For adherence denominator we count all non-pending statuses (TAKEN+SKIPPED+MISSED+SNOOZED).
         // Pending future doses aren't part of the user's track record yet.
         val total = filtered.count { it.status != DoseStatus.PENDING }
+        val insights = computeHistoryInsights(
+            filteredLogsForHeatmap = filteredLast30,
+            allLogsInRange = doses,
+            medicationsById = byId
+        )
         HistoryUiState(
             range = range,
             filter = filter,
             medications = byId,
             buckets = buckets,
             takenCount = taken,
-            totalCount = total
+            totalCount = total,
+            insights = insights
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HistoryUiState())
 

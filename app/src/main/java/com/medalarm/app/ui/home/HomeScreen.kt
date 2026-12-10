@@ -227,6 +227,13 @@ fun HomeScreen(
                 CriticalBanner(onClick = onOpenSettings)
             }
 
+            if (state.vacationModeActive && state.hasRoutines) {
+                VacationModeBanner(
+                    untilDate = state.vacationUntilDate,
+                    onTurnOff = viewModel::disableVacationMode
+                )
+            }
+
             if (state.medications.isEmpty()) {
                 EmptyState(onAdd = { showAddTypeChooser = true })
             } else {
@@ -595,6 +602,48 @@ private fun AuraSmallNavButton(
             contentDescription = contentDescription,
             tint = Color.White
         )
+    }
+}
+
+@Composable
+private fun VacationModeBanner(
+    untilDate: LocalDate?,
+    onTurnOff: () -> Unit
+) {
+    Surface(
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        shape = RoundedCornerShape(18.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                Icons.Outlined.Snooze,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                modifier = Modifier.size(20.dp)
+            )
+            Spacer(Modifier.width(10.dp))
+            Text(
+                text = if (untilDate != null) {
+                    stringResource(R.string.home_vacation_banner_until, untilDate.format(DATE_FMT_LONG))
+                } else {
+                    stringResource(R.string.home_vacation_banner)
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                modifier = Modifier.weight(1f)
+            )
+            TextButton(onClick = onTurnOff) {
+                Text(stringResource(R.string.home_vacation_turn_off))
+            }
+        }
     }
 }
 

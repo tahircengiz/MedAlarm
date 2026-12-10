@@ -16,6 +16,7 @@ import com.medalarm.app.domain.repository.SettingsRepository
 import com.medalarm.app.domain.usecase.GenerateUpcomingDosesUseCase
 import com.medalarm.app.ui.common.RoutineCatalog
 import com.medalarm.app.ui.navigation.Routes
+import com.medalarm.app.widget.WidgetUpdater
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -82,6 +83,8 @@ data class MedicationFormState(
     val trackDailyGoal: Boolean = false,
     val dailyGoalTargetRaw: String = "8",
     val dailyGoalUnit: String = "",
+    /** Optional notification sound override (NotificationChannels.SOUND_*). Null = automatic. */
+    val soundKey: String? = null,
     val notes: String = "",
     val isLoading: Boolean = false,
     val isSaving: Boolean = false,
@@ -104,7 +107,8 @@ class MedicationFormViewModel @Inject constructor(
     private val medicationRepository: MedicationRepository,
     private val settingsRepository: SettingsRepository,
     private val generateUpcomingDosesUseCase: GenerateUpcomingDosesUseCase,
-    private val photoStore: MedicationPhotoStore
+    private val photoStore: MedicationPhotoStore,
+    private val widgetUpdater: WidgetUpdater
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(MedicationFormState(isLoading = true))
@@ -200,6 +204,7 @@ class MedicationFormViewModel @Inject constructor(
                         trackDailyGoal = med.hasDailyGoal,
                         dailyGoalTargetRaw = med.dailyGoalTarget?.toString() ?: "8",
                         dailyGoalUnit = med.dailyGoalUnit.orEmpty(),
+                        soundKey = med.soundKey,
                         notes = med.notes.orEmpty(),
                         // A saved medication whose window is a single day is a one-time med.
                         isOneTime = !med.isRoutine && med.endDate != null && med.endDate == med.startDate,
@@ -404,6 +409,7 @@ class MedicationFormViewModel @Inject constructor(
                             stockThreshold = if (!current.isRoutine && current.trackStock) current.stockThresholdRaw.toFloatOrNull() else null,
                             dailyGoalTarget = if (current.isRoutine && current.trackDailyGoal) current.dailyGoalTargetRaw.toIntOrNull() else null,
                             dailyGoalUnit = if (current.isRoutine && current.trackDailyGoal) current.dailyGoalUnit.trim().takeIf { it.isNotEmpty() } else null,
+                            soundKey = current.soundKey,
                             updatedAt = now
                         )
                     )
@@ -414,6 +420,7 @@ class MedicationFormViewModel @Inject constructor(
                     generateUpcomingDosesUseCase(editingId, resetFuture = true)
                 }
                 cleanUpPhotosAfterSave(current.photoPath)
+                widgetUpdater.refresh()
                 onSaved()
             } catch (t: Throwable) {
                 _state.update { it.copy(isSaving = false, saveError = t.message) }
@@ -448,6 +455,7 @@ class MedicationFormViewModel @Inject constructor(
         stockThreshold = if (!isRoutine && trackStock) stockThresholdRaw.toFloatOrNull() else null,
         dailyGoalTarget = if (isRoutine && trackDailyGoal) dailyGoalTargetRaw.toIntOrNull() else null,
         dailyGoalUnit = if (isRoutine && trackDailyGoal) dailyGoalUnit.trim().takeIf { it.isNotEmpty() } else null,
+        soundKey = soundKey,
         createdAt = now,
         updatedAt = now
     )

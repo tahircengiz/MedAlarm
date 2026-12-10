@@ -22,7 +22,7 @@ import com.medalarm.app.data.local.entity.ScheduleEntity
         DoseLogEntity::class,
         RoutineDailyLogEntity::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -81,6 +81,17 @@ abstract class MedAlarmDatabase : RoomDatabase() {
                 db.execSQL(
                     "CREATE INDEX IF NOT EXISTS `index_routine_daily_logs_date` ON `routine_daily_logs` (`date`)"
                 )
+            }
+        }
+
+        /**
+         * v5: per-item notification sound override (medications.soundKey) +
+         * timed vacation/break pause date (medications.pausedUntil).
+         */
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE medications ADD COLUMN soundKey TEXT")
+                db.execSQL("ALTER TABLE medications ADD COLUMN pausedUntil TEXT")
             }
         }
     }

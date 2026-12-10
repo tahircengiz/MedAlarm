@@ -421,4 +421,65 @@
     <string name="routine_goal_minus_one_desc">Decrease by 1</string>
     <string name="routine_goal_plus_one_desc">Add 1</string>
     <string name="routine_goal_today_title">Today\'s goal</string>
+
+    <!-- Home screen widget -->
+    <string name="widget_name">Today\'s Plan</string>
+    <string name="widget_description">See today\'s progress and mark your next medication or routine in one tap.</string>
+    <string name="widget_refresh_desc">Refresh widget</string>
+    <string name="widget_next_label">Up next</string>
+    <string name="widget_all_done_label">Completed</string>
+    <string name="widget_empty_badge">0 / 0</string>
+    <string name="widget_no_doses">No reminders today</string>
+    <string name="widget_tap_to_open">Tap to open MedAlarm</string>
+
+    <!-- History 30-day heatmap & insights -->
+    <string name="history_heatmap_title">Last 30 days</string>
+    <string name="history_heatmap_subtitle">%1$d full days · Best streak: %2$d d</string>
+    <string name="history_heatmap_legend_full">Full</string>
+    <string name="history_heatmap_legend_partial">Partial</string>
+    <string name="history_heatmap_legend_missed">Missed</string>
+    <string name="history_heatmap_legend_none">None</string>
+    <string name="history_insights_title">Wellness insights</string>
+    <string name="history_insights_meds">Medications</string>
+    <string name="history_insights_routines">Routines</string>
+    <string name="history_insights_weakest">Most missed window: %1$s (%2$d%% missed)</string>
+    <string name="history_slot_morning">Morning</string>
+    <string name="history_slot_afternoon">Afternoon</string>
+    <string name="history_slot_evening">Evening</string>
+    <string name="history_slot_night">Night</string>
+
+    <!-- Quiet hours, vacation mode, per-item sound, timed pause -->
+    <string name="channel_routine_silent_name">Silent wellness routines</string>
+    <string name="channel_routine_silent_description">Silent reminders during quiet hours or for muted routines</string>
+
+    <string name="settings_quiet_hours_title">Quiet hours (routines)</string>
+    <string name="settings_quiet_hours_hint">Routines arrive silently during this window. Critical medications still ring normally.</string>
+    <string name="settings_quiet_hours_start">Start</string>
+    <string name="settings_quiet_hours_end">End</string>
+
+    <string name="settings_vacation_title">Vacation mode (pause routines)</string>
+    <string name="settings_vacation_hint">Temporarily pauses wellness routine alarms while keeping medications active.</string>
+    <string name="settings_vacation_indefinite">Until turned off</string>
+    <string name="settings_vacation_3_days">3 days</string>
+    <string name="settings_vacation_7_days">1 week</string>
+    <string name="settings_vacation_until">Active through %1$s</string>
+    <string name="home_vacation_banner">Vacation mode on · Routine alarms paused</string>
+    <string name="home_vacation_banner_until">Vacation mode on until %1$s · Routine alarms paused</string>
+    <string name="home_vacation_turn_off">Turn off</string>
+
+    <string name="form_sound_section">Notification sound</string>
+    <string name="form_sound_auto">Automatic</string>
+    <string name="form_sound_water">Water drop</string>
+    <string name="form_sound_pill">Pill bottle</string>
+    <string name="form_sound_exercise">Exercise bell</string>
+    <string name="form_sound_default">System default</string>
+    <string name="form_sound_silent">Silent</string>
+
+    <string name="med_pause_dialog_title">Pause reminders</string>
+    <string name="med_pause_dialog_body">Choose how long to pause reminders for %1$s.</string>
+    <string name="med_pause_today">Just today</string>
+    <string name="med_pause_3_days">3 days</string>
+    <string name="med_pause_7_days">1 week</string>
+    <string name="med_pause_indefinite">Until I resume</string>
+    <string name="med_paused_until_badge">Paused through %1$s</string>
 </resources>

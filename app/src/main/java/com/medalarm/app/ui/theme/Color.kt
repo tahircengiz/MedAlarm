@@ -60,9 +60,9 @@ internal val BackgroundDark = Color(0xFF0E1518)
 internal val OnBackgroundDark = Color(0xFFEDF5F7)
 internal val SurfaceDark = Color(0xFF162227)
 internal val OnSurfaceDark = Color(0xFFEDF5F7)
-internal val SurfaceVariantDark = Color(0xFF1E2E35)
-internal val OnSurfaceVariantDark = Color(0xFF92ACB5)
-internal val OutlineDark = Color(0xFF5D7680)
+internal val SurfaceVariantDark = Color(0xFF21333B)
+internal val OnSurfaceVariantDark = Color(0xFFA6C0C9)
+internal val OutlineDark = Color(0xFF6B8791)
 
 // Soft Aura hero header gradient endpoints (light & dark).
 val AuraGradientStartLight = Color(0xFF0F766E)

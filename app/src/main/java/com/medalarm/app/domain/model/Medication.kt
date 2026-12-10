@@ -47,6 +47,10 @@ data class Medication(
     val dailyGoalTarget: Int? = null,
     /** Optional unit label for [dailyGoalTarget] (e.g. "bardak", "dk", "kez"). */
     val dailyGoalUnit: String? = null,
+    /** Optional notification sound override ("pill", "water", "exercise", "default", "silent"). Null = automatic. */
+    val soundKey: String? = null,
+    /** Optional inclusive date through which reminders are temporarily paused (vacation / break). */
+    val pausedUntil: LocalDate? = null,
 
     val createdAt: Instant,
     val updatedAt: Instant
@@ -54,4 +58,7 @@ data class Medication(
     val isRoutine: Boolean get() = itemKind == ItemKind.ROUTINE
     val isMedication: Boolean get() = itemKind == ItemKind.MEDICATION
     val hasDailyGoal: Boolean get() = isRoutine && (dailyGoalTarget ?: 0) > 0
+
+    fun isTemporarilyPausedOn(date: LocalDate = LocalDate.now()): Boolean =
+        pausedUntil != null && !date.isAfter(pausedUntil)
 }

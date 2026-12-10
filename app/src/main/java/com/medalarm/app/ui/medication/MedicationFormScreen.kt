@@ -7,7 +7,9 @@ package com.medalarm.app.ui.medication
 
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.media.MediaPlayer
 import android.net.Uri
+import androidx.annotation.RawRes
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -28,8 +30,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.PhotoCamera
@@ -51,9 +54,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -75,6 +80,8 @@ import com.canhub.cropper.CropImageContractOptions
 import com.canhub.cropper.CropImageOptions
 import com.canhub.cropper.CropImageView
 import com.medalarm.app.R
+import com.medalarm.app.notification.NotificationChannels
+import com.medalarm.app.ui.common.AuraCard
 import com.medalarm.app.ui.common.RoutineCatalog
 import com.medalarm.app.ui.common.localizedLabel
 import com.medalarm.app.ui.common.rememberMedicationPhoto
@@ -116,12 +123,16 @@ fun MedicationFormScreen(
     }
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(titleRes)) },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background
+                ),
                 navigationIcon = {
                     IconButton(onClick = onClose) {
-                        Icon(Icons.Outlined.ArrowBack, contentDescription = stringResource(R.string.cancel))
+                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = stringResource(R.string.cancel))
                     }
                 },
                 actions = {
@@ -140,27 +151,29 @@ fun MedicationFormScreen(
                 .fillMaxSize()
                 .padding(padding),
             contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp)
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            item { BasicsSection(state, viewModel) }
+            item { FormAuraCard { BasicsSection(state, viewModel) } }
             when {
                 state.isRoutine -> {
-                    item { DailyGoalSection(state, viewModel) }
-                    item { ScheduleSection(state, viewModel, showMealRelation = false) }
-                    item { NotesSection(state, viewModel) }
+                    item { FormAuraCard { DailyGoalSection(state, viewModel) } }
+                    item { FormAuraCard { ScheduleSection(state, viewModel, showMealRelation = false) } }
+                    item { FormAuraCard { SoundPickerSection(state, viewModel) } }
+                    item { FormAuraCard { NotesSection(state, viewModel) } }
                 }
                 state.isOneTime -> {
                     // One-time: just when it's taken + an optional photo. No recurring
                     // schedule, treatment window, or stock tracking.
-                    item { WhenOneTimeSection(state, viewModel) }
-                    item { PhotoSection(state, viewModel) }
+                    item { FormAuraCard { WhenOneTimeSection(state, viewModel) } }
+                    item { FormAuraCard { PhotoSection(state, viewModel) } }
                 }
                 else -> {
-                    item { PhotoSection(state, viewModel) }
-                    item { ScheduleSection(state, viewModel, showMealRelation = true) }
-                    item { TreatmentWindowSection(state, viewModel) }
-                    item { StockSection(state, viewModel) }
-                    item { NotesSection(state, viewModel) }
+                    item { FormAuraCard { PhotoSection(state, viewModel) } }
+                    item { FormAuraCard { ScheduleSection(state, viewModel, showMealRelation = true) } }
+                    item { FormAuraCard { SoundPickerSection(state, viewModel) } }
+                    item { FormAuraCard { TreatmentWindowSection(state, viewModel) } }
+                    item { FormAuraCard { StockSection(state, viewModel) } }
+                    item { FormAuraCard { NotesSection(state, viewModel) } }
                 }
             }
             state.saveError?.let { err ->
@@ -171,6 +184,15 @@ fun MedicationFormScreen(
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun FormAuraCard(content: @Composable () -> Unit) {
+    AuraCard {
+        Box(modifier = Modifier.padding(16.dp)) {
+            content()
         }
     }
 }
@@ -1035,6 +1057,71 @@ private fun DailyGoalSection(state: MedicationFormState, vm: MedicationFormViewM
                         label = { Text(preset) }
                     )
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SoundPickerSection(state: MedicationFormState, vm: MedicationFormViewModel) {
+    val ctx = LocalContext.current
+    var activePlayer by remember { mutableStateOf<MediaPlayer?>(null) }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            runCatching { activePlayer?.release() }
+            activePlayer = null
+        }
+    }
+
+    fun previewRawSound(@RawRes rawResId: Int) {
+        runCatching { activePlayer?.release() }
+        activePlayer = runCatching {
+            MediaPlayer.create(ctx, rawResId)?.apply {
+                setOnCompletionListener { mp ->
+                    runCatching { mp.release() }
+                    if (activePlayer === mp) activePlayer = null
+                }
+                start()
+            }
+        }.getOrNull()
+    }
+
+    val options: List<Triple<String?, Int, Int?>> = listOf(
+        Triple(null, R.string.form_sound_auto, null),
+        Triple(NotificationChannels.SOUND_WATER, R.string.form_sound_water, R.raw.sound_routine_water),
+        Triple(NotificationChannels.SOUND_PILL, R.string.form_sound_pill, R.raw.sound_medication_pill),
+        Triple(NotificationChannels.SOUND_EXERCISE, R.string.form_sound_exercise, R.raw.sound_routine_exercise),
+        Triple(NotificationChannels.SOUND_DEFAULT, R.string.form_sound_default, null),
+        Triple(NotificationChannels.SOUND_SILENT, R.string.form_sound_silent, null)
+    )
+
+    Column {
+        SectionLabel(stringResource(R.string.form_sound_section))
+        Spacer(Modifier.height(8.dp))
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            options.forEach { (key, labelRes, rawRes) ->
+                FilterChip(
+                    selected = state.soundKey == key,
+                    onClick = {
+                        vm.update { it.copy(soundKey = key) }
+                        if (rawRes != null) previewRawSound(rawRes)
+                    },
+                    leadingIcon = if (rawRes != null) {
+                        {
+                            Icon(
+                                Icons.AutoMirrored.Outlined.VolumeUp,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    } else null,
+                    label = { Text(stringResource(labelRes)) }
+                )
             }
         }
     }

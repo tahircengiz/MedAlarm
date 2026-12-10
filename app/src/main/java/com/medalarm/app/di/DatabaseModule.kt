@@ -30,7 +30,8 @@ object DatabaseModule {
         .addMigrations(
             MedAlarmDatabase.MIGRATION_1_2,
             MedAlarmDatabase.MIGRATION_2_3,
-            MedAlarmDatabase.MIGRATION_3_4
+            MedAlarmDatabase.MIGRATION_3_4,
+            MedAlarmDatabase.MIGRATION_4_5
         )
         // Explicit migrations only — never silently wipe user medication/dose history.
         .build()

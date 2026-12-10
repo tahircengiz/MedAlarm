@@ -80,7 +80,12 @@ class JsonBackupRepository @Inject constructor(
                     defaultLowStockThreshold = settings.defaultLowStockThreshold,
                     swipeRightAction = settings.swipeRightAction.name,
                     swipeLeftAction = settings.swipeLeftAction.name,
-                    largeTextMode = settings.largeTextMode
+                    largeTextMode = settings.largeTextMode,
+                    quietHoursEnabled = settings.quietHoursEnabled,
+                    quietHoursStartMinute = settings.quietHoursStartMinute,
+                    quietHoursEndMinute = settings.quietHoursEndMinute,
+                    vacationModeEnabled = settings.vacationModeEnabled,
+                    vacationUntilEpochDay = settings.vacationUntilEpochDay
                 )
             )
 
@@ -144,6 +149,8 @@ private fun MedicationEntity.toDto() = MedicationDto(
     isActive = isActive,
     dailyGoalTarget = dailyGoalTarget,
     dailyGoalUnit = dailyGoalUnit,
+    soundKey = soundKey,
+    pausedUntil = pausedUntil?.toString(),
     createdAt = createdAt.toString(),
     updatedAt = updatedAt.toString()
 )
@@ -166,6 +173,8 @@ private fun MedicationDto.toEntity() = MedicationEntity(
     isActive = isActive,
     dailyGoalTarget = dailyGoalTarget,
     dailyGoalUnit = dailyGoalUnit,
+    soundKey = soundKey,
+    pausedUntil = pausedUntil?.let(LocalDate::parse),
     createdAt = Instant.parse(createdAt),
     updatedAt = Instant.parse(updatedAt)
 )

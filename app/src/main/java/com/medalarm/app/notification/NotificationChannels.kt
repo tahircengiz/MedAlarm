@@ -37,6 +37,16 @@ object NotificationChannels {
     /** Calmer default-importance channel for other daily wellness routines. */
     const val ID_ROUTINE_REMINDER = "routine_reminder"
 
+    /** Silent low-importance channel for quiet hours or user-silenced items. */
+    const val ID_ROUTINE_SILENT = "routine_silent_v1"
+
+    /** Per-item sound override keys persisted on [Medication.soundKey]. Null = automatic. */
+    const val SOUND_PILL = "pill"
+    const val SOUND_WATER = "water"
+    const val SOUND_EXERCISE = "exercise"
+    const val SOUND_DEFAULT = "default"
+    const val SOUND_SILENT = "silent"
+
     /** Default-importance channel for stock-running-out reminders. */
     const val ID_LOW_STOCK = "low_stock"
 
@@ -53,14 +63,37 @@ object NotificationChannels {
     )
 
     /** Resolves which notification channel should fire for a medication or routine. */
-    fun channelIdFor(medication: Medication): String =
-        channelIdFor(medication.itemKind, medication.iconKey)
+    fun channelIdFor(medication: Medication, quietHoursActive: Boolean = false): String =
+        channelIdFor(
+            itemKind = medication.itemKind,
+            iconKey = medication.iconKey,
+            soundKey = medication.soundKey,
+            quietHoursActive = quietHoursActive
+        )
 
-    fun channelIdFor(itemKind: ItemKind, iconKey: String?): String = when {
-        itemKind == ItemKind.MEDICATION -> ID_MEDICATION_ALARM
-        iconKey == RoutineCatalog.ICON_WATER -> ID_ROUTINE_WATER
-        iconKey in EXERCISE_ICON_KEYS -> ID_ROUTINE_EXERCISE
-        else -> ID_ROUTINE_REMINDER
+    fun channelIdFor(
+        itemKind: ItemKind,
+        iconKey: String?,
+        soundKey: String? = null,
+        quietHoursActive: Boolean = false
+    ): String {
+        // Quiet hours silence wellness routines only — critical medications always ring.
+        if (itemKind == ItemKind.ROUTINE && quietHoursActive) return ID_ROUTINE_SILENT
+
+        when (soundKey) {
+            SOUND_PILL -> return ID_MEDICATION_ALARM
+            SOUND_WATER -> return ID_ROUTINE_WATER
+            SOUND_EXERCISE -> return ID_ROUTINE_EXERCISE
+            SOUND_DEFAULT -> return ID_ROUTINE_REMINDER
+            SOUND_SILENT -> return ID_ROUTINE_SILENT
+        }
+
+        return when {
+            itemKind == ItemKind.MEDICATION -> ID_MEDICATION_ALARM
+            iconKey == RoutineCatalog.ICON_WATER -> ID_ROUTINE_WATER
+            iconKey in EXERCISE_ICON_KEYS -> ID_ROUTINE_EXERCISE
+            else -> ID_ROUTINE_REMINDER
+        }
     }
 
     fun rawSoundUri(context: Context, @RawRes rawResId: Int): Uri =
@@ -139,6 +172,18 @@ object NotificationChannels {
                     android.provider.Settings.System.DEFAULT_NOTIFICATION_URI,
                     routineAudioAttrs
                 )
+            }
+        )
+
+        nm.createNotificationChannel(
+            NotificationChannel(
+                ID_ROUTINE_SILENT,
+                context.getString(R.string.channel_routine_silent_name),
+                NotificationManager.IMPORTANCE_LOW
+            ).apply {
+                description = context.getString(R.string.channel_routine_silent_description)
+                enableVibration(false)
+                setSound(null, null)
             }
         )
 

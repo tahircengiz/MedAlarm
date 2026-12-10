@@ -8,9 +8,13 @@ import com.medalarm.app.domain.repository.MedicationRepository
 import com.medalarm.app.domain.repository.SettingsRepository
 import com.medalarm.app.domain.usecase.AlarmRegistrar
 import com.medalarm.app.domain.usecase.GenerateUpcomingDosesUseCase
+import com.medalarm.app.notification.NotificationChannels
 import com.medalarm.app.notification.NotificationHelper
 import com.medalarm.app.tts.TtsHelper
+import com.medalarm.app.widget.WidgetUpdater
 import dagger.hilt.android.AndroidEntryPoint
+import java.time.LocalDate
+import java.time.LocalTime
 import java.time.temporal.ChronoUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -35,6 +39,7 @@ class MedicationAlarmReceiver : BroadcastReceiver() {
     @Inject lateinit var generateUpcomingDosesUseCase: GenerateUpcomingDosesUseCase
     @Inject lateinit var ttsHelper: TtsHelper
     @Inject lateinit var alarmRegistrar: AlarmRegistrar
+    @Inject lateinit var widgetUpdater: WidgetUpdater
 
     override fun onReceive(context: Context, intent: Intent) {
         val doseLogId = intent.getLongExtra(AlarmIntents.EXTRA_DOSE_LOG_ID, -1L)
@@ -51,13 +56,27 @@ class MedicationAlarmReceiver : BroadcastReceiver() {
                 if (!medication.isActive) return@launch
 
                 val settings = settingsRepository.get()
+                val today = LocalDate.now()
+                val pausedByItem = medication.isTemporarilyPausedOn(today)
+                val pausedByVacation = medication.isRoutine && settings.isVacationActiveOn(today)
+
+                if (pausedByItem || pausedByVacation) {
+                    // Still keep the upcoming window topped up so reminders resume smoothly
+                    // once the pause / vacation date passes.
+                    generateUpcomingDosesUseCase(medicationId = log.medicationId)
+                    widgetUpdater.refresh()
+                    return@launch
+                }
+
+                val quietHoursActive = settings.isInQuietHours(LocalTime.now())
                 val snoozeEnabled = settings.maxSnoozeCount == 0 ||
                     log.snoozeCount < settings.maxSnoozeCount
 
                 notificationHelper.postMedicationAlarm(
                     doseLog = log,
                     medication = medication,
-                    snoozeButtonEnabled = snoozeEnabled
+                    snoozeButtonEnabled = snoozeEnabled,
+                    quietHoursActive = quietHoursActive
                 )
 
                 // No-response re-reminder: if the user doesn't act within one snooze
@@ -74,11 +93,11 @@ class MedicationAlarmReceiver : BroadcastReceiver() {
                 // Top up the 14-day PENDING window — also registers the alarm for
                 // the soonest remaining PENDING in any schedule of this medication.
                 generateUpcomingDosesUseCase(medicationId = log.medicationId)
+                widgetUpdater.refresh()
 
-                // Speak the medication name if the user has TTS enabled. Errors
-                // here are swallowed by TtsHelper — they should never block the
-                // notification from being shown.
-                if (settings.ttsEnabled) {
+                // Speak the medication name if TTS is enabled and notification isn't silenced.
+                val channelId = NotificationChannels.channelIdFor(medication, quietHoursActive)
+                if (settings.ttsEnabled && channelId != NotificationChannels.ID_ROUTINE_SILENT) {
                     ttsHelper.speak(
                         text = medication.name,
                         utteranceId = "dose-${log.id}"

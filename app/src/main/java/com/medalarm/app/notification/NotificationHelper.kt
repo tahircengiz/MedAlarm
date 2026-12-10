@@ -22,7 +22,8 @@ class NotificationHelper @Inject constructor(
         doseLog: DoseLog,
         medication: Medication,
         snoozeButtonEnabled: Boolean,
-        reAlert: Boolean = false
+        reAlert: Boolean = false,
+        quietHoursActive: Boolean = false
     ) {
         val notifId = notificationIdFor(doseLog.id)
 
@@ -64,7 +65,8 @@ class NotificationHelper @Inject constructor(
             }
         }
 
-        val channelId = NotificationChannels.channelIdFor(medication)
+        val channelId = NotificationChannels.channelIdFor(medication, quietHoursActive)
+        val isSilent = channelId == NotificationChannels.ID_ROUTINE_SILENT
         val primaryActionLabel = if (isRoutine) {
             context.getString(R.string.action_done)
         } else {
@@ -82,9 +84,13 @@ class NotificationHelper @Inject constructor(
                 else NotificationCompat.CATEGORY_ALARM
             )
             .setPriority(
-                if (isRoutine) NotificationCompat.PRIORITY_DEFAULT
-                else NotificationCompat.PRIORITY_MAX
+                when {
+                    isSilent -> NotificationCompat.PRIORITY_LOW
+                    isRoutine -> NotificationCompat.PRIORITY_DEFAULT
+                    else -> NotificationCompat.PRIORITY_MAX
+                }
             )
+            .setSilent(isSilent)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             // Don't auto-dismiss on tap — only an explicit action clears it.
             // Deliberately NOT setOngoing(true): ongoing notifications are never

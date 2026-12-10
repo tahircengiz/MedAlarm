@@ -21,6 +21,8 @@ internal fun MedicationEntity.toDomain(): Medication = Medication(
     isActive = isActive,
     dailyGoalTarget = dailyGoalTarget,
     dailyGoalUnit = dailyGoalUnit,
+    soundKey = soundKey,
+    pausedUntil = pausedUntil,
     createdAt = createdAt,
     updatedAt = updatedAt
 )
@@ -43,6 +45,8 @@ internal fun Medication.toEntity(): MedicationEntity = MedicationEntity(
     isActive = isActive,
     dailyGoalTarget = dailyGoalTarget,
     dailyGoalUnit = dailyGoalUnit,
+    soundKey = soundKey,
+    pausedUntil = pausedUntil,
     createdAt = createdAt,
     updatedAt = updatedAt
 )

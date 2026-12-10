@@ -56,6 +56,22 @@ internal class SettingsRepositoryImpl(
     override suspend fun setDefaultLowStockThreshold(value: Float) =
         dataStore.edit { it[Keys.defaultLowStockThreshold] = value }.unit()
 
+    override suspend fun setQuietHoursEnabled(value: Boolean) =
+        dataStore.edit { it[Keys.quietHoursEnabled] = value }.unit()
+
+    override suspend fun setQuietHoursRange(startMinute: Int, endMinute: Int) =
+        dataStore.edit {
+            it[Keys.quietHoursStartMinute] = startMinute.coerceIn(0, 23 * 60 + 59)
+            it[Keys.quietHoursEndMinute] = endMinute.coerceIn(0, 23 * 60 + 59)
+        }.unit()
+
+    override suspend fun setVacationMode(enabled: Boolean, untilEpochDay: Long?) =
+        dataStore.edit {
+            it[Keys.vacationModeEnabled] = enabled
+            if (!enabled || untilEpochDay == null) it.remove(Keys.vacationUntilEpochDay)
+            else it[Keys.vacationUntilEpochDay] = untilEpochDay
+        }.unit()
+
     override suspend fun setSwipeRightAction(action: SwipeAction) =
         dataStore.edit { it[Keys.swipeRightAction] = action.name }.unit()
 
@@ -97,6 +113,11 @@ internal class SettingsRepositoryImpl(
             maxSnoozeCount = this[Keys.maxSnoozeCount] ?: defaults.maxSnoozeCount,
             vibrationEnabled = this[Keys.vibrationEnabled] ?: defaults.vibrationEnabled,
             notificationSoundUri = this[Keys.notificationSoundUri],
+            quietHoursEnabled = this[Keys.quietHoursEnabled] ?: defaults.quietHoursEnabled,
+            quietHoursStartMinute = this[Keys.quietHoursStartMinute] ?: defaults.quietHoursStartMinute,
+            quietHoursEndMinute = this[Keys.quietHoursEndMinute] ?: defaults.quietHoursEndMinute,
+            vacationModeEnabled = this[Keys.vacationModeEnabled] ?: defaults.vacationModeEnabled,
+            vacationUntilEpochDay = this[Keys.vacationUntilEpochDay],
             defaultLowStockThreshold = this[Keys.defaultLowStockThreshold] ?: defaults.defaultLowStockThreshold,
             swipeRightAction = this[Keys.swipeRightAction]?.let { runCatching { SwipeAction.valueOf(it) }.getOrNull() }
                 ?: defaults.swipeRightAction,
@@ -121,6 +142,11 @@ internal class SettingsRepositoryImpl(
         val maxSnoozeCount = intPreferencesKey("max_snooze_count")
         val vibrationEnabled = booleanPreferencesKey("vibration_enabled")
         val notificationSoundUri = stringPreferencesKey("notification_sound_uri")
+        val quietHoursEnabled = booleanPreferencesKey("quiet_hours_enabled")
+        val quietHoursStartMinute = intPreferencesKey("quiet_hours_start_minute")
+        val quietHoursEndMinute = intPreferencesKey("quiet_hours_end_minute")
+        val vacationModeEnabled = booleanPreferencesKey("vacation_mode_enabled")
+        val vacationUntilEpochDay = longPreferencesKey("vacation_until_epoch_day")
         val defaultLowStockThreshold = floatPreferencesKey("default_low_stock_threshold")
         val swipeRightAction = stringPreferencesKey("swipe_right_action")
         val swipeLeftAction = stringPreferencesKey("swipe_left_action")

@@ -20,6 +20,7 @@ import com.medalarm.app.permission.OemAutostartHelper
 import com.medalarm.app.permission.SystemHealthChecker
 import com.medalarm.app.permission.SystemHealthReport
 import com.medalarm.app.ui.common.ItemFilter
+import com.medalarm.app.widget.WidgetUpdater
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -49,7 +50,9 @@ data class HomeUiState(
     val hasRoutines: Boolean = false,
     val healthReport: SystemHealthReport? = null,
     val swipeRightAction: SwipeAction = SwipeAction.TAKEN,
-    val swipeLeftAction: SwipeAction = SwipeAction.SNOOZE
+    val swipeLeftAction: SwipeAction = SwipeAction.SNOOZE,
+    val vacationModeActive: Boolean = false,
+    val vacationUntilDate: LocalDate? = null
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -67,7 +70,8 @@ class HomeViewModel @Inject constructor(
     private val revertDoseUseCase: RevertDoseUseCase,
     private val streakCalculator: StreakCalculator,
     private val alarmRegistrar: AlarmRegistrar,
-    private val notificationHelper: NotificationHelper
+    private val notificationHelper: NotificationHelper,
+    private val widgetUpdater: WidgetUpdater
 ) : ViewModel() {
 
     private val _healthReport = MutableStateFlow<SystemHealthReport?>(null)
@@ -161,7 +165,9 @@ class HomeViewModel @Inject constructor(
             hasRoutines = routineIds.isNotEmpty(),
             healthReport = health,
             swipeRightAction = settings.swipeRightAction,
-            swipeLeftAction = settings.swipeLeftAction
+            swipeLeftAction = settings.swipeLeftAction,
+            vacationModeActive = settings.isVacationActiveOn(today),
+            vacationUntilDate = settings.vacationUntilEpochDay?.let(LocalDate::ofEpochDay)
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState())
 
@@ -203,27 +209,35 @@ class HomeViewModel @Inject constructor(
         if (result.crossedThreshold && result.medication != null) {
             notificationHelper.postLowStock(result.medication)
         }
+        widgetUpdater.refresh()
     }
 
     fun skip(doseLogId: Long) = viewModelScope.launch {
         alarmRegistrar.cancelAutoSnoozeCheck(doseLogId)
         notificationHelper.cancel(doseLogId)
         skipDoseUseCase(doseLogId)
+        widgetUpdater.refresh()
     }
 
     fun snooze(doseLogId: Long) = viewModelScope.launch {
         alarmRegistrar.cancelAutoSnoozeCheck(doseLogId)
         notificationHelper.cancel(doseLogId)
         snoozeDoseUseCase(doseLogId)
+        widgetUpdater.refresh()
     }
 
     fun revert(doseLogId: Long) = viewModelScope.launch {
         revertDoseUseCase(doseLogId)
+        widgetUpdater.refresh()
     }
 
     /** Adjusts the quick-logged daily goal counter (+1 / -1) for [medicationId] on the selected date. */
     fun adjustRoutineGoal(medicationId: Long, delta: Int) = viewModelScope.launch {
         routineDailyLogRepository.adjustExtraCount(medicationId, _selectedDate.value, delta)
+    }
+
+    fun disableVacationMode() = viewModelScope.launch {
+        settingsRepository.setVacationMode(enabled = false, untilEpochDay = null)
     }
 
     /** Dispatches a configured swipe gesture to the matching dose action. */

@@ -398,4 +398,65 @@
     <string name="routine_goal_minus_one_desc">1 azalt</string>
     <string name="routine_goal_plus_one_desc">1 ekle</string>
     <string name="routine_goal_today_title">Bugünkü hedef</string>
+
+    <!-- Ana ekran widget'ı -->
+    <string name="widget_name">Bugünkü Plan</string>
+    <string name="widget_description">Bugünkü ilerlemeni gör ve sıradaki ilacı veya rutini tek dokunuşla tamamla.</string>
+    <string name="widget_refresh_desc">Widget\'ı yenile</string>
+    <string name="widget_next_label">Sıradaki</string>
+    <string name="widget_all_done_label">Tamamlandı</string>
+    <string name="widget_empty_badge">0 / 0</string>
+    <string name="widget_no_doses">Bugün hatırlatma yok</string>
+    <string name="widget_tap_to_open">MedAlarm\'ı açmak için dokun</string>
+
+    <!-- Geçmiş 30 günlük ısı haritası & içgörüler -->
+    <string name="history_heatmap_title">Son 30 gün</string>
+    <string name="history_heatmap_subtitle">%1$d tam gün · En iyi seri: %2$d gün</string>
+    <string name="history_heatmap_legend_full">Tam</string>
+    <string name="history_heatmap_legend_partial">Kısmi</string>
+    <string name="history_heatmap_legend_missed">Kaçırılan</string>
+    <string name="history_heatmap_legend_none">Boş</string>
+    <string name="history_insights_title">Uyum içgörüleri</string>
+    <string name="history_insights_meds">İlaçlar</string>
+    <string name="history_insights_routines">Rutinler</string>
+    <string name="history_insights_weakest">En çok aksatılan saat dilimi: %1$s (%%%2$d kaçıyor)</string>
+    <string name="history_slot_morning">Sabah</string>
+    <string name="history_slot_afternoon">Öğlen</string>
+    <string name="history_slot_evening">Akşam</string>
+    <string name="history_slot_night">Gece</string>
+
+    <!-- Sessiz saatler, tatil modu, özel ses, süreli duraklatma -->
+    <string name="channel_routine_silent_name">Sessiz wellness rutinleri</string>
+    <string name="channel_routine_silent_description">Sessiz saatlerde veya sessize alınan rutinlerde ses çalmadan gösterilir</string>
+
+    <string name="settings_quiet_hours_title">Sessiz saatler (rutinler)</string>
+    <string name="settings_quiet_hours_hint">Bu aralıkta rutin bildirimleri sessiz düşer. İlaç alarmları normal çalmaya devam eder.</string>
+    <string name="settings_quiet_hours_start">Başlangıç</string>
+    <string name="settings_quiet_hours_end">Bitiş</string>
+
+    <string name="settings_vacation_title">Tatil modu (rutinleri duraklat)</string>
+    <string name="settings_vacation_hint">İlaç hatırlatmalarını etkilemeden tüm rutin alarmlarını geçici olarak duraklatır.</string>
+    <string name="settings_vacation_indefinite">Kapatana kadar</string>
+    <string name="settings_vacation_3_days">3 gün</string>
+    <string name="settings_vacation_7_days">1 hafta</string>
+    <string name="settings_vacation_until">%1$s tarihine kadar aktif</string>
+    <string name="home_vacation_banner">Tatil modu aktif · Rutin alarmları duraklatıldı</string>
+    <string name="home_vacation_banner_until">%1$s tarihine kadar tatil modu · Rutin alarmları duraklatıldı</string>
+    <string name="home_vacation_turn_off">Kapat</string>
+
+    <string name="form_sound_section">Bildirim sesi</string>
+    <string name="form_sound_auto">Otomatik</string>
+    <string name="form_sound_water">Su damlası</string>
+    <string name="form_sound_pill">İlaç kutusu</string>
+    <string name="form_sound_exercise">Egzersiz zili</string>
+    <string name="form_sound_default">Sistem varsayılanı</string>
+    <string name="form_sound_silent">Sessiz</string>
+
+    <string name="med_pause_dialog_title">Hatırlatmaları duraklat</string>
+    <string name="med_pause_dialog_body">%1$s için hatırlatmalar ne kadar süre duraklatılsın?</string>
+    <string name="med_pause_today">Sadece bugün</string>
+    <string name="med_pause_3_days">3 gün</string>
+    <string name="med_pause_7_days">1 hafta</string>
+    <string name="med_pause_indefinite">Ben açana kadar</string>
+    <string name="med_paused_until_badge">%1$s tarihine kadar duraklatıldı</string>
 </resources>

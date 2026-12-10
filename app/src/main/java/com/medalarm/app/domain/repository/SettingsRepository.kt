@@ -23,6 +23,10 @@ interface SettingsRepository {
     suspend fun setNotificationSoundUri(uri: String?)
     suspend fun setDefaultLowStockThreshold(value: Float)
 
+    suspend fun setQuietHoursEnabled(value: Boolean)
+    suspend fun setQuietHoursRange(startMinute: Int, endMinute: Int)
+    suspend fun setVacationMode(enabled: Boolean, untilEpochDay: Long? = null)
+
     suspend fun setSwipeRightAction(action: SwipeAction)
     suspend fun setSwipeLeftAction(action: SwipeAction)
     suspend fun setLargeTextMode(value: Boolean)

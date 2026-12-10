@@ -26,6 +26,8 @@ data class MedicationEntity(
     val isActive: Boolean = true,
     val dailyGoalTarget: Int? = null,
     val dailyGoalUnit: String? = null,
+    val soundKey: String? = null,
+    val pausedUntil: LocalDate? = null,
     val createdAt: Instant,
     val updatedAt: Instant
 )

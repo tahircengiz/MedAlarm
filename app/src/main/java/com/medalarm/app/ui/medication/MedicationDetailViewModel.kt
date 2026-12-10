@@ -15,6 +15,7 @@ import com.medalarm.app.domain.usecase.GenerateUpcomingDosesUseCase
 import com.medalarm.app.domain.usecase.StreakCalculator
 import com.medalarm.app.domain.usecase.StreakSummary
 import com.medalarm.app.ui.navigation.Routes
+import com.medalarm.app.widget.WidgetUpdater
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -45,7 +46,8 @@ class MedicationDetailViewModel @Inject constructor(
     private val generateUpcomingDosesUseCase: GenerateUpcomingDosesUseCase,
     private val streakCalculator: StreakCalculator,
     private val alarmRegistrar: AlarmRegistrar,
-    private val photoStore: MedicationPhotoStore
+    private val photoStore: MedicationPhotoStore,
+    private val widgetUpdater: WidgetUpdater
 ) : ViewModel() {
 
     private val medicationId: Long =
@@ -106,24 +108,44 @@ class MedicationDetailViewModel @Inject constructor(
         MedicationDetailUiState()
     )
 
-    fun togglePause(onDone: () -> Unit = {}) {
+    /**
+     * Pauses this item either indefinitely (`untilDate == null`, sets `isActive = false`)
+     * or temporarily through [untilDate] inclusive (keeps `isActive = true`, alarms
+     * skip firing through that date and auto-resume the next day).
+     */
+    fun pause(untilDate: LocalDate?, onDone: () -> Unit = {}) {
         viewModelScope.launch {
             val current = medicationRepository.get(medicationId) ?: return@launch
-            val updated = current.copy(isActive = !current.isActive, updatedAt = Instant.now())
-            medicationRepository.update(updated)
-
-            if (updated.isActive) {
-                // Resume: clean regenerate from current schedules.
-                generateUpcomingDosesUseCase(medicationId, resetFuture = true)
-            } else {
-                // Pause: cancel + delete ALL future PENDING so nothing lingers
-                // in Home/History for a paused medication.
+            if (untilDate == null) {
+                medicationRepository.update(
+                    current.copy(isActive = false, pausedUntil = null, updatedAt = Instant.now())
+                )
                 val now = Instant.now()
                 doseLogRepository.getFuturePending(medicationId, after = now).forEach {
                     alarmRegistrar.cancel(it.id)
                 }
                 doseLogRepository.deleteFuturePending(medicationId, after = now)
+            } else {
+                medicationRepository.update(
+                    current.copy(isActive = true, pausedUntil = untilDate, updatedAt = Instant.now())
+                )
             }
+            widgetUpdater.refresh()
+            onDone()
+        }
+    }
+
+    fun resume(onDone: () -> Unit = {}) {
+        viewModelScope.launch {
+            val current = medicationRepository.get(medicationId) ?: return@launch
+            val wasInactive = !current.isActive
+            medicationRepository.update(
+                current.copy(isActive = true, pausedUntil = null, updatedAt = Instant.now())
+            )
+            if (wasInactive) {
+                generateUpcomingDosesUseCase(medicationId, resetFuture = true)
+            }
+            widgetUpdater.refresh()
             onDone()
         }
     }
@@ -169,6 +191,7 @@ class MedicationDetailViewModel @Inject constructor(
             }
             doseLogRepository.deleteFuturePending(medicationId, after = now)
             medicationRepository.softDelete(medicationId)
+            widgetUpdater.refresh()
             onDone()
         }
     }
