@@ -24,15 +24,18 @@ import com.medalarm.app.ui.common.RoutineCatalog
 object NotificationChannels {
 
     private const val LEGACY_ID_MEDICATION_ALARM = "medication_alarm"
+    private const val LEGACY_ID_MEDICATION_ALARM_V2 = "medication_alarm_v2"
+    private const val LEGACY_ID_ROUTINE_WATER_V1 = "routine_water_v1"
+    private const val LEGACY_ID_ROUTINE_EXERCISE_V1 = "routine_exercise_v1"
 
     /** High-importance channel for medication dose reminders (pill bottle shake sound). */
-    const val ID_MEDICATION_ALARM = "medication_alarm_v2"
+    const val ID_MEDICATION_ALARM = "medication_alarm_v3"
 
     /** Dedicated channel for water intake routines (water droplet sound). */
-    const val ID_ROUTINE_WATER = "routine_water_v1"
+    const val ID_ROUTINE_WATER = "routine_water_v2"
 
     /** Dedicated channel for exercise / walk / stretch routines (short bell ding). */
-    const val ID_ROUTINE_EXERCISE = "routine_exercise_v1"
+    const val ID_ROUTINE_EXERCISE = "routine_exercise_v2"
 
     /** Calmer default-importance channel for other daily wellness routines. */
     const val ID_ROUTINE_REMINDER = "routine_reminder"
@@ -96,8 +99,18 @@ object NotificationChannels {
         }
     }
 
+    /**
+     * Builds a build-stable `android.resource://<pkg>/raw/<entryName>` URI.
+     *
+     * IMPORTANT: Never use numeric `R.raw.*` IDs in `NotificationChannel.setSound(...)` —
+     * resource integers shift whenever new resource types (like layouts/drawables) are
+     * added in an app update, silently breaking cached Android 8+ channel sounds!
+     */
     fun rawSoundUri(context: Context, @RawRes rawResId: Int): Uri =
-        Uri.parse("android.resource://${context.packageName}/$rawResId")
+        rawSoundUriByName(context.packageName, context.resources.getResourceEntryName(rawResId))
+
+    internal fun rawSoundUriByName(packageName: String, rawEntryName: String): Uri =
+        Uri.parse("android.resource://$packageName/raw/$rawEntryName")
 
     /**
      * Creates all channels. Safe to call repeatedly — Android merges by ID.
@@ -106,8 +119,11 @@ object NotificationChannels {
     fun createAll(context: Context) {
         val nm = context.getSystemService<NotificationManager>() ?: return
 
-        // Remove the old default-sound medication channel so Settings doesn't show duplicates.
+        // Remove legacy channels (including v1/v2 channels that cached volatile numeric R.raw IDs).
         nm.deleteNotificationChannel(LEGACY_ID_MEDICATION_ALARM)
+        nm.deleteNotificationChannel(LEGACY_ID_MEDICATION_ALARM_V2)
+        nm.deleteNotificationChannel(LEGACY_ID_ROUTINE_WATER_V1)
+        nm.deleteNotificationChannel(LEGACY_ID_ROUTINE_EXERCISE_V1)
 
         val alarmAudioAttrs = AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_ALARM)

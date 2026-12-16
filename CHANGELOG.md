@@ -8,7 +8,7 @@ o etikete karşılık gelen bölümü otomatik olarak GitHub Release açıklamas
 > Başlık, etiket adıyla birebir aynı olmalı (örn. etiket `v0.1.0-beta12` → başlık `## v0.1.0-beta12`).
 > Notları sade ve kullanıcı diliyle yazın; commit/PR referansı vermeyin.
 
-## v0.1.0-beta25
+## v0.1.0-beta26
 - **Günlük rutinler & Wellness dönüşümü:** İlaçların yanında su içme, egzersiz, yürüyüş, esneme, meditasyon, uyku veya kendi özel rutinlerini ekleyebilir; ana ekranda `Tümü / İlaçlar / Rutinler` filtreleriyle takip edebilirsin.
 - **Her X saatte bir & gündüz bitiş saati:** Rutin ve ilaçlar için belirli saat aralığında (örn. 09:00–21:00 arası 2 saatte bir su) otomatik hatırlatmalar oluşturabilirsin.
 - **Tek kartta tekrar eden rutinler & günlük hedef sayacı:** Gün içinde birden fazla tekrar eden rutinler ana ekranda tek kartta toplanır; tamamlanan/geçen saatler soluk, gelecek saatler renkli görünür. Hedef tanımlı rutinlerde `+1 / −` hızlı sayaçla alarm dışında yaptıklarını da anında ekleyebilirsin.

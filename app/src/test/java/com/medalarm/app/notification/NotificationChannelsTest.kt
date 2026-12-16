@@ -1,10 +1,14 @@
 package com.medalarm.app.notification
 
 import com.google.common.truth.Truth.assertThat
+import com.medalarm.app.data.alarm.MedicationAlarmReceiver
 import com.medalarm.app.domain.model.ItemKind
+import com.medalarm.app.domain.model.Medication
+import com.medalarm.app.domain.model.MedicationUnit
 import com.medalarm.app.domain.model.UserSettings
 import com.medalarm.app.ui.common.RoutineCatalog
 import org.junit.jupiter.api.Test
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 
@@ -102,5 +106,49 @@ class NotificationChannelsTest {
         assertThat(vacation.isVacationActiveOn(today)).isTrue()
         assertThat(vacation.isVacationActiveOn(today.plusDays(2))).isTrue()
         assertThat(vacation.isVacationActiveOn(today.plusDays(3))).isFalse()
+    }
+
+    @Test
+    fun `TTS speaks medication names only and never speaks wellness routines`() {
+        val now = Instant.parse("2026-12-16T08:00:00Z")
+        val today = LocalDate.of(2026, 12, 16)
+        val med = Medication(
+            id = 1,
+            name = "Aspirin",
+            itemKind = ItemKind.MEDICATION,
+            unit = MedicationUnit.TABLET,
+            dosageAmount = 1f,
+            startDate = today,
+            createdAt = now,
+            updatedAt = now
+        )
+        val waterRoutine = med.copy(
+            id = 2,
+            name = "Su İç",
+            itemKind = ItemKind.ROUTINE,
+            iconKey = RoutineCatalog.ICON_WATER,
+            soundKey = NotificationChannels.SOUND_WATER
+        )
+        val ttsOn = UserSettings(ttsEnabled = true)
+
+        assertThat(
+            MedicationAlarmReceiver.shouldSpeakMedicationName(
+                ttsOn, med, NotificationChannels.ID_MEDICATION_ALARM
+            )
+        ).isTrue()
+
+        // Silent medication skips TTS
+        assertThat(
+            MedicationAlarmReceiver.shouldSpeakMedicationName(
+                ttsOn, med, NotificationChannels.ID_ROUTINE_SILENT
+            )
+        ).isFalse()
+
+        // Water & exercise routines never trigger TTS even when ttsEnabled=true
+        assertThat(
+            MedicationAlarmReceiver.shouldSpeakMedicationName(
+                ttsOn, waterRoutine, NotificationChannels.ID_ROUTINE_WATER
+            )
+        ).isFalse()
     }
 }

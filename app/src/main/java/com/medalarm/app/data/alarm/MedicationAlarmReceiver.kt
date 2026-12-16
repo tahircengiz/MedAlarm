@@ -3,6 +3,8 @@ package com.medalarm.app.data.alarm
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import com.medalarm.app.domain.model.Medication
+import com.medalarm.app.domain.model.UserSettings
 import com.medalarm.app.domain.repository.DoseLogRepository
 import com.medalarm.app.domain.repository.MedicationRepository
 import com.medalarm.app.domain.repository.SettingsRepository
@@ -18,6 +20,7 @@ import java.time.LocalTime
 import java.time.temporal.ChronoUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import timber.log.Timber
 import javax.inject.Inject
@@ -95,9 +98,12 @@ class MedicationAlarmReceiver : BroadcastReceiver() {
                 generateUpcomingDosesUseCase(medicationId = log.medicationId)
                 widgetUpdater.refresh()
 
-                // Speak the medication name if TTS is enabled and notification isn't silenced.
+                // Speak the medication name ONLY for medications (never wellness routines,
+                // which rely on their dedicated calm sounds like water drop / exercise bell).
                 val channelId = NotificationChannels.channelIdFor(medication, quietHoursActive)
-                if (settings.ttsEnabled && channelId != NotificationChannels.ID_ROUTINE_SILENT) {
+                if (shouldSpeakMedicationName(settings, medication, channelId)) {
+                    // Let the short notification sound ring cleanly before TTS speaks.
+                    delay(TTS_AFTER_SOUND_DELAY_MS)
                     ttsHelper.speak(
                         text = medication.name,
                         utteranceId = "dose-${log.id}"
@@ -109,5 +115,18 @@ class MedicationAlarmReceiver : BroadcastReceiver() {
                 pendingResult.finish()
             }
         }
+    }
+
+    companion object {
+        private const val TTS_AFTER_SOUND_DELAY_MS = 1_200L
+
+        internal fun shouldSpeakMedicationName(
+            settings: UserSettings,
+            medication: Medication,
+            channelId: String
+        ): Boolean =
+            settings.ttsEnabled &&
+                medication.isMedication &&
+                channelId != NotificationChannels.ID_ROUTINE_SILENT
     }
 }
