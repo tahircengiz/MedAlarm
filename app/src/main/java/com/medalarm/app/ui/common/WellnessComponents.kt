@@ -189,46 +189,37 @@ fun RoutineGoalCounterRow(
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 if (canDecrement) {
                     Surface(
                         onClick = onDecrement,
                         shape = CircleShape,
                         color = MaterialTheme.colorScheme.surfaceVariant,
-                        modifier = Modifier.size(32.dp)
+                        modifier = Modifier.size(34.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 Icons.Outlined.Remove,
                                 contentDescription = stringResource(R.string.routine_goal_minus_one_desc),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(16.dp)
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(17.dp)
                             )
                         }
                     }
                 }
                 Surface(
                     onClick = onIncrement,
-                    shape = RoundedCornerShape(50),
-                    color = barColor.copy(alpha = 0.16f)
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(34.dp)
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                    ) {
+                    Box(contentAlignment = Alignment.Center) {
                         Icon(
                             Icons.Outlined.Add,
                             contentDescription = stringResource(R.string.routine_goal_plus_one_desc),
-                            tint = barColor,
-                            modifier = Modifier.size(15.dp)
-                        )
-                        Spacer(Modifier.width(2.dp))
-                        Text(
-                            text = "1",
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = barColor
+                            tint = MaterialTheme.colorScheme.onPrimary,
+                            modifier = Modifier.size(18.dp)
                         )
                     }
                 }

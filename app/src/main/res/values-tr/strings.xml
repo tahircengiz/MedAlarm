@@ -524,4 +524,13 @@
     <string name="daily_note_chip_glucose">Şeker: </string>
     <string name="daily_note_chip_symptom">Semptom: </string>
     <string name="pdf_notes_section">Sağlık ve Doz Notları</string>
+
+    <!-- Karşılama & Alt Menü -->
+    <string name="home_greeting_morning">Günaydın</string>
+    <string name="home_greeting_afternoon">İyi günler</string>
+    <string name="home_greeting_evening">İyi akşamlar</string>
+    <string name="nav_home">Ana Sayfa</string>
+    <string name="nav_medications">İlaçlar</string>
+    <string name="nav_history">Geçmiş</string>
+    <string name="nav_stock">Stok</string>
 </resources>

@@ -8,6 +8,9 @@ o etikete karşılık gelen bölümü otomatik olarak GitHub Release açıklamas
 > Başlık, etiket adıyla birebir aynı olmalı (örn. etiket `v0.1.0-beta12` → başlık `## v0.1.0-beta12`).
 > Notları sade ve kullanıcı diliyle yazın; commit/PR referansı vermeyin.
 
+## v0.2.0-beta2
+- **Yeni modern zümrüt yeşili arayüz:** Açık ferah üst başlık, günün saatine göre karşılama, içe gömülü koyu zümrüt ilerleme kartı, yuvarlatılmış kare ilaç/rutin görselleri, tek dokunuş yeşil dairesel onay (`✓` / `+`) butonları ve 4 sekmeli temiz alt gezinme çubuğu (`Ana Sayfa`, `İlaçlar`, `Geçmiş`, `Stok`) ile tüm ekranlar yenilendi.
+
 ## v0.2.0-beta1
 - **Günlük rutinler & Wellness dönüşümü:** İlaçların yanında su içme, egzersiz, yürüyüş, esneme, meditasyon, uyku veya kendi özel rutinlerini ekleyebilir; ana ekranda `Tümü / İlaçlar / Rutinler` filtreleriyle takip edebilirsin.
 - **Her X saatte bir & gündüz bitiş saati:** Rutin ve ilaçlar için belirli saat aralığında (örn. 09:00–21:00 arası 2 saatte bir su) otomatik hatırlatmalar oluşturabilirsin.

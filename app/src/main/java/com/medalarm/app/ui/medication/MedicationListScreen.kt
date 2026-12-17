@@ -188,7 +188,7 @@ private fun MedicationRow(medication: Medication, onClick: () -> Unit, muted: Bo
                 .padding(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            val photo = rememberMedicationPhoto(medication.photoPath, displaySize = 40.dp)
+            val photo = rememberMedicationPhoto(medication.photoPath, displaySize = 50.dp)
             if (photo != null) {
                 Image(
                     bitmap = photo,
@@ -196,33 +196,25 @@ private fun MedicationRow(medication: Medication, onClick: () -> Unit, muted: Bo
                     contentScale = ContentScale.Crop,
                     alpha = if (muted) 0.5f else 1f,
                     modifier = Modifier
-                        .size(40.dp)
-                        .clip(CircleShape)
+                        .size(50.dp)
+                        .clip(RoundedCornerShape(14.dp))
                 )
             } else {
                 Surface(
-                    color = if (muted) accent.copy(alpha = 0.4f) else accent,
-                    shape = CircleShape,
-                    modifier = Modifier.size(40.dp)
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.size(50.dp)
                 ) {
                     androidx.compose.foundation.layout.Box(
                         contentAlignment = Alignment.Center,
-                        modifier = Modifier.size(40.dp)
+                        modifier = Modifier.size(50.dp)
                     ) {
-                        if (medication.isRoutine) {
-                            Icon(
-                                RoutineCatalog.iconFor(medication),
-                                contentDescription = null,
-                                tint = androidx.compose.ui.graphics.Color.White,
-                                modifier = Modifier.size(22.dp)
-                            )
-                        } else {
-                            Text(
-                                text = medication.name.firstOrNull()?.uppercase().orEmpty(),
-                                style = MaterialTheme.typography.titleMedium,
-                                color = androidx.compose.ui.graphics.Color.White
-                            )
-                        }
+                        Icon(
+                            RoutineCatalog.iconFor(medication),
+                            contentDescription = null,
+                            tint = if (muted) accent.copy(alpha = 0.45f) else accent,
+                            modifier = Modifier.size(26.dp)
+                        )
                     }
                 }
             }

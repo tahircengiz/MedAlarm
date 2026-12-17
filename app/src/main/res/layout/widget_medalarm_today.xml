@@ -118,7 +118,7 @@
             android:minHeight="36dp"
             android:paddingHorizontal="14dp"
             android:paddingVertical="6dp"
-            android:textColor="#FF0D7A7E"
+            android:textColor="#FF0E7C4B"
             android:textSize="13sp"
             android:textStyle="bold" />
     </LinearLayout>

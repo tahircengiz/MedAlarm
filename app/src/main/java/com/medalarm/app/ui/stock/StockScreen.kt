@@ -191,23 +191,28 @@ private fun StockRow(
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            val photo = rememberMedicationPhoto(medication.photoPath, displaySize = 44.dp)
+            val photo = rememberMedicationPhoto(medication.photoPath, displaySize = 50.dp)
             if (photo != null) {
                 Image(
                     bitmap = photo,
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
-                        .size(44.dp)
-                        .clip(CircleShape)
+                        .size(50.dp)
+                        .clip(RoundedCornerShape(14.dp))
                 )
             } else {
-                Surface(color = accent, shape = CircleShape, modifier = Modifier.size(44.dp)) {
-                    Box(contentAlignment = Alignment.Center, modifier = Modifier.size(44.dp)) {
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.size(50.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center, modifier = Modifier.size(50.dp)) {
                         Text(
                             text = medication.name.firstOrNull()?.uppercase().orEmpty(),
                             style = MaterialTheme.typography.titleMedium,
-                            color = Color.White
+                            fontWeight = FontWeight.Bold,
+                            color = accent
                         )
                     }
                 }
@@ -260,10 +265,20 @@ private fun StockRow(
 
             if (onRefill != null) {
                 Spacer(Modifier.width(8.dp))
-                FilledTonalButton(onClick = onRefill) {
-                    Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text(stringResource(R.string.med_add_stock))
+                Surface(
+                    onClick = onRefill,
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(40.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            Icons.Outlined.Add,
+                            contentDescription = stringResource(R.string.med_add_stock),
+                            tint = MaterialTheme.colorScheme.onPrimary,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
                 }
             }
         }

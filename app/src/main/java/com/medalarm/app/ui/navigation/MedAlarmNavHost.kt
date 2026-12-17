@@ -45,6 +45,7 @@ fun MedAlarmNavHost(
                 onOpenSettings = { navController.navigate(Routes.SETTINGS) },
                 onOpenHistory = { navController.navigate(Routes.HISTORY) },
                 onOpenStock = { navController.navigate(Routes.STOCK) },
+                onOpenMedications = { navController.navigate(Routes.MEDICATIONS) },
                 onOpenMedication = { id -> navController.navigate(Routes.medicationDetail(id)) }
             )
         }

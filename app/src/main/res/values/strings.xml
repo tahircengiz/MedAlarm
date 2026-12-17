@@ -547,4 +547,13 @@
     <string name="daily_note_chip_glucose">Glucose: </string>
     <string name="daily_note_chip_symptom">Symptom: </string>
     <string name="pdf_notes_section">Health &amp; Dose Notes</string>
+
+    <!-- Greeting & Bottom Nav -->
+    <string name="home_greeting_morning">Good morning</string>
+    <string name="home_greeting_afternoon">Good afternoon</string>
+    <string name="home_greeting_evening">Good evening</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_medications">Medicines</string>
+    <string name="nav_history">History</string>
+    <string name="nav_stock">Stock</string>
 </resources>

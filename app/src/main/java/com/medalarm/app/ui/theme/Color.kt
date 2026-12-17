@@ -2,70 +2,70 @@ package com.medalarm.app.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Soft Aura Wellness palette:
-// Deep wellness teal primary, soft sky-mist canvas, crisp white elevated cards,
-// and warm coral tertiary spotlight for the next-due reminder. AA contrast (>= 4.5:1).
+// Clean Emerald Medical Wellness palette (inspired by crisp white + forest emerald UI):
+// Bright neutral white canvas, pure elevated white cards, rich emerald green primary actions,
+// soft mint info banners, and warm terracotta spotlight for urgent/next-due cues. AA contrast (>= 4.5:1).
 
-internal val PrimaryLight = Color(0xFF0F766E)
+internal val PrimaryLight = Color(0xFF0E7C4B)
 internal val OnPrimaryLight = Color(0xFFFFFFFF)
-internal val PrimaryContainerLight = Color(0xFFCCFBF1)
-internal val OnPrimaryContainerLight = Color(0xFF042F2E)
+internal val PrimaryContainerLight = Color(0xFFE6F6EE)
+internal val OnPrimaryContainerLight = Color(0xFF0A472B)
 
-internal val SecondaryLight = Color(0xFF2B7A9B)
+internal val SecondaryLight = Color(0xFF1F8A65)
 internal val OnSecondaryLight = Color(0xFFFFFFFF)
-internal val SecondaryContainerLight = Color(0xFFD6EEF8)
-internal val OnSecondaryContainerLight = Color(0xFF092C3B)
+internal val SecondaryContainerLight = Color(0xFFEBF7F1)
+internal val OnSecondaryContainerLight = Color(0xFF0E4531)
 
-internal val TertiaryLight = Color(0xFFD96B4F)
+internal val TertiaryLight = Color(0xFFDD6B3B)
 internal val OnTertiaryLight = Color(0xFFFFFFFF)
-internal val TertiaryContainerLight = Color(0xFFFFE5DC)
-internal val OnTertiaryContainerLight = Color(0xFF3E1308)
+internal val TertiaryContainerLight = Color(0xFFFFEAE0)
+internal val OnTertiaryContainerLight = Color(0xFF471806)
 
 internal val ErrorLight = Color(0xFFBA1A1A)
 internal val OnErrorLight = Color(0xFFFFFFFF)
 internal val ErrorContainerLight = Color(0xFFFFDAD6)
 internal val OnErrorContainerLight = Color(0xFF410002)
 
-// Soft airy mist canvas so pure white cards stand out gently without heavy borders.
-internal val BackgroundLight = Color(0xFFF6F9FB)
-internal val OnBackgroundLight = Color(0xFF122126)
+// Bright airy off-white canvas so pure white 20dp cards float gently with hairline borders.
+internal val BackgroundLight = Color(0xFFF7F9F8)
+internal val OnBackgroundLight = Color(0xFF141E1A)
 internal val SurfaceLight = Color(0xFFFFFFFF)
-internal val OnSurfaceLight = Color(0xFF122126)
-internal val SurfaceVariantLight = Color(0xFFE6EFF2)
-internal val OnSurfaceVariantLight = Color(0xFF536972)
-internal val OutlineLight = Color(0xFF7B9098)
+internal val OnSurfaceLight = Color(0xFF141E1A)
+internal val SurfaceVariantLight = Color(0xFFF0F3F1)
+internal val OnSurfaceVariantLight = Color(0xFF66756E)
+internal val OutlineLight = Color(0xFFBCC7C2)
 
-// Dark palette — deep midnight slate-teal with luminous aqua and soft coral accents.
-internal val PrimaryDark = Color(0xFF4FD1C5)
-internal val OnPrimaryDark = Color(0xFF042F2E)
-internal val PrimaryContainerDark = Color(0xFF134E4A)
-internal val OnPrimaryContainerDark = Color(0xFFCCFBF1)
+// Dark palette — deep forest charcoal with luminous mint-emerald accents and crisp legibility.
+internal val PrimaryDark = Color(0xFF34D399)
+internal val OnPrimaryDark = Color(0xFF042F1E)
+internal val PrimaryContainerDark = Color(0xFF144530)
+internal val OnPrimaryContainerDark = Color(0xFFD6F7E7)
 
-internal val SecondaryDark = Color(0xFF7CC8E6)
-internal val OnSecondaryDark = Color(0xFF062C3B)
-internal val SecondaryContainerDark = Color(0xFF174559)
-internal val OnSecondaryContainerDark = Color(0xFFD6EEF8)
+internal val SecondaryDark = Color(0xFF6EE7B7)
+internal val OnSecondaryDark = Color(0xFF063323)
+internal val SecondaryContainerDark = Color(0xFF173D2D)
+internal val OnSecondaryContainerDark = Color(0xFFD9F7E9)
 
-internal val TertiaryDark = Color(0xFFF4A28C)
-internal val OnTertiaryDark = Color(0xFF42170C)
-internal val TertiaryContainerDark = Color(0xFF5B2316)
-internal val OnTertiaryContainerDark = Color(0xFFFFE5DC)
+internal val TertiaryDark = Color(0xFFF5A982)
+internal val OnTertiaryDark = Color(0xFF421707)
+internal val TertiaryContainerDark = Color(0xFF5A2411)
+internal val OnTertiaryContainerDark = Color(0xFFFFEAE0)
 
 internal val ErrorDark = Color(0xFFFFB4AB)
 internal val OnErrorDark = Color(0xFF690005)
 internal val ErrorContainerDark = Color(0xFF93000A)
 internal val OnErrorContainerDark = Color(0xFFFFDAD6)
 
-internal val BackgroundDark = Color(0xFF0E1518)
-internal val OnBackgroundDark = Color(0xFFEDF5F7)
-internal val SurfaceDark = Color(0xFF162227)
-internal val OnSurfaceDark = Color(0xFFEDF5F7)
-internal val SurfaceVariantDark = Color(0xFF21333B)
-internal val OnSurfaceVariantDark = Color(0xFFA6C0C9)
-internal val OutlineDark = Color(0xFF6B8791)
+internal val BackgroundDark = Color(0xFF0D1411)
+internal val OnBackgroundDark = Color(0xFFECF4F0)
+internal val SurfaceDark = Color(0xFF15201B)
+internal val OnSurfaceDark = Color(0xFFECF4F0)
+internal val SurfaceVariantDark = Color(0xFF1F2E27)
+internal val OnSurfaceVariantDark = Color(0xFFA2B5AC)
+internal val OutlineDark = Color(0xFF62786E)
 
-// Soft Aura hero header gradient endpoints (light & dark).
-val AuraGradientStartLight = Color(0xFF0F766E)
-val AuraGradientEndLight = Color(0xFF2B7A9B)
-val AuraGradientStartDark = Color(0xFF12363A)
-val AuraGradientEndDark = Color(0xFF16293B)
+// Deep forest-emerald hero banner gradient endpoints (light & dark).
+val AuraGradientStartLight = Color(0xFF0A4D30)
+val AuraGradientEndLight = Color(0xFF157A4B)
+val AuraGradientStartDark = Color(0xFF0C2E20)
+val AuraGradientEndDark = Color(0xFF165237)
