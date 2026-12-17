@@ -459,4 +459,15 @@
     <string name="med_pause_7_days">1 hafta</string>
     <string name="med_pause_indefinite">Ben açana kadar</string>
     <string name="med_paused_until_badge">%1$s tarihine kadar duraklatıldı</string>
+    <string name="med_pause_temp_button">Geçici duraklat (X gün)</string>
+    <string name="med_pause_days_label">Kaç gün?</string>
+    <string name="med_pause_day_chip">%1$d gün</string>
+    <string name="med_pause_preview">%1$d gün duraklatılacak (%2$s dahil) · %3$s tarihinde otomatik devam edecek</string>
+    <string name="med_pause_preview_one_day">Sadece bugün duraklatılacak · %1$s tarihinde otomatik devam edecek</string>
+    <string name="med_pause_confirm_btn">Duraklat</string>
+    <string name="med_pause_indefinite_btn">Süresiz durdur</string>
+    <string name="med_paused_remaining">%1$d gün kaldı · %2$s dahil duraklatıldı (%3$s otomatik devam)</string>
+    <string name="med_resume_now">Devam et</string>
+    <string name="home_paused_banner_item">%1$s · %2$s dahil duraklatıldı</string>
+    <string name="home_paused_snackbar">%1$s %2$d gün duraklatıldı</string>
 </resources>

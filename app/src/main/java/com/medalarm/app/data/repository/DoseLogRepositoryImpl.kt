@@ -73,6 +73,13 @@ internal class DoseLogRepositoryImpl(
         dao.deleteFuturePending(medicationId, after.toEpochMilli())
     }
 
+    override suspend fun getActionableFrom(medicationId: Long, fromInclusive: Instant): List<DoseLog> =
+        dao.getActionableFrom(medicationId, fromInclusive.toEpochMilli()).map { it.toDomain() }
+
+    override suspend fun deleteActionableFrom(medicationId: Long, fromInclusive: Instant) {
+        dao.deleteActionableFrom(medicationId, fromInclusive.toEpochMilli())
+    }
+
     override suspend fun getAll(): List<DoseLog> = dao.getAll().map { it.toDomain() }
 
     override suspend fun deleteByIds(ids: List<Long>) {

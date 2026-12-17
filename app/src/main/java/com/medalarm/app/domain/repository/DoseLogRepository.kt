@@ -43,6 +43,12 @@ interface DoseLogRepository {
     /** Deletes future PENDING doses for a medication. Caller cancels their alarms first. */
     suspend fun deleteFuturePending(medicationId: Long, after: Instant)
 
+    /** PENDING or SNOOZED doses for [medicationId] at or after [fromInclusive]. */
+    suspend fun getActionableFrom(medicationId: Long, fromInclusive: Instant): List<DoseLog>
+
+    /** Deletes PENDING or SNOOZED doses for [medicationId] at or after [fromInclusive]. */
+    suspend fun deleteActionableFrom(medicationId: Long, fromInclusive: Instant)
+
     /** Every dose row, for the one-time de-dup heal. */
     suspend fun getAll(): List<DoseLog>
 

@@ -59,12 +59,19 @@ class GenerateUpcomingDosesUseCase @Inject constructor(
         }
 
         val zone = ZoneId.systemDefault()
+        val today = now.atZone(zone).toLocalDate()
         // Window end is derived from `now` (not the wall clock) so the result is
         // deterministic and testable, and consistent with the cursor below.
-        val windowEnd = now.atZone(zone).toLocalDate()
-            .plusDays(windowDays.toLong())
-            .atStartOfDay(zone)
-            .toInstant()
+        // If the item is temporarily paused beyond the default window, extend the window
+        // past the resume date so the resume-day alarm is always pre-generated and armed.
+        val defaultEndDate = today.plusDays(windowDays.toLong())
+        val resumeDate = medication.pausedUntil?.plusDays(1)
+        val effectiveEndDate = if (resumeDate != null && resumeDate.plusDays(7).isAfter(defaultEndDate)) {
+            resumeDate.plusDays(7)
+        } else {
+            defaultEndDate
+        }
+        val windowEnd = effectiveEndDate.atStartOfDay(zone).toInstant()
 
         schedules.forEach { schedule ->
             populateSchedule(medication, schedule, windowEnd, now)
@@ -90,9 +97,14 @@ class GenerateUpcomingDosesUseCase @Inject constructor(
         val zone = ZoneId.systemDefault()
         val medStart = medication.startDate.atStartOfDay(zone).toInstant()
         val medEndExclusive = medication.endDate?.plusDays(1)?.atStartOfDay(zone)?.toInstant()
+        // Skip paused dates inclusive: first eligible fire time is pausedUntil + 1 day at 00:00.
+        val resumeStart = medication.pausedUntil?.plusDays(1)?.atStartOfDay(zone)?.toInstant()
 
-        // Start stepping forward from max(now, medication.startDate).
+        // Start stepping forward from max(now, medication.startDate, resumeStart).
         var cursor = if (now.isBefore(medStart)) medStart else now
+        if (resumeStart != null && cursor.isBefore(resumeStart)) {
+            cursor = resumeStart
+        }
 
         while (true) {
             val next = calculator.nextFireTime(schedule, after = cursor) ?: return

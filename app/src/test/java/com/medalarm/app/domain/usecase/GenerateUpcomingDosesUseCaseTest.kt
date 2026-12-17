@@ -210,6 +210,21 @@ private class FakeDoseLogRepository : DoseLogRepository {
         }
     }
 
+    override suspend fun getActionableFrom(medicationId: Long, fromInclusive: Instant): List<DoseLog> =
+        store.filter {
+            it.medicationId == medicationId &&
+                (it.status == DoseStatus.PENDING || it.status == DoseStatus.SNOOZED) &&
+                !it.scheduledAt.isBefore(fromInclusive)
+        }
+
+    override suspend fun deleteActionableFrom(medicationId: Long, fromInclusive: Instant) {
+        store.removeAll {
+            it.medicationId == medicationId &&
+                (it.status == DoseStatus.PENDING || it.status == DoseStatus.SNOOZED) &&
+                !it.scheduledAt.isBefore(fromInclusive)
+        }
+    }
+
     // Unused:
     override suspend fun get(id: Long) = nyi()
     override fun observe(id: Long): Flow<DoseLog?> = nyi()

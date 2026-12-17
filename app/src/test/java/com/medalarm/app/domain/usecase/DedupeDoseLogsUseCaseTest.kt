@@ -99,5 +99,7 @@ private class FakeRepo(vararg initial: DoseLog) : DoseLogRepository {
     override suspend fun markOverdueAsMissed(threshold: Instant) = nyi()
     override suspend fun getFuturePending(medicationId: Long, after: Instant) = nyi()
     override suspend fun deleteFuturePending(medicationId: Long, after: Instant) = nyi()
+    override suspend fun getActionableFrom(medicationId: Long, fromInclusive: Instant) = nyi()
+    override suspend fun deleteActionableFrom(medicationId: Long, fromInclusive: Instant) = nyi()
     private fun nyi(): Nothing = throw NotImplementedError("not used in test")
 }

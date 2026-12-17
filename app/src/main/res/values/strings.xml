@@ -482,4 +482,15 @@
     <string name="med_pause_7_days">1 week</string>
     <string name="med_pause_indefinite">Until I resume</string>
     <string name="med_paused_until_badge">Paused through %1$s</string>
+    <string name="med_pause_temp_button">Pause temporarily (X days)</string>
+    <string name="med_pause_days_label">Days</string>
+    <string name="med_pause_day_chip">%1$d d</string>
+    <string name="med_pause_preview">Paused for %1$d days (through %2$s) · Resumes automatically on %3$s</string>
+    <string name="med_pause_preview_one_day">Paused for today only · Resumes automatically on %1$s</string>
+    <string name="med_pause_confirm_btn">Pause</string>
+    <string name="med_pause_indefinite_btn">Pause indefinitely</string>
+    <string name="med_paused_remaining">%1$d d left · Paused through %2$s (resumes %3$s)</string>
+    <string name="med_resume_now">Resume</string>
+    <string name="home_paused_banner_item">%1$s · Paused through %2$s</string>
+    <string name="home_paused_snackbar">%1$s paused for %2$d days</string>
 </resources>

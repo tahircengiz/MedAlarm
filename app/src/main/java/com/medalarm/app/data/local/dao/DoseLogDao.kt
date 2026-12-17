@@ -129,6 +129,25 @@ interface DoseLogDao {
     """)
     suspend fun deleteFuturePending(medId: Long, after: Long)
 
+    /** Actionable (PENDING/SNOOZED) doses from [fromInclusive] onwards — used when
+     *  pausing a medication so today's un-taken doses are cleanly cleared without
+     *  touching TAKEN/SKIPPED/MISSED history. */
+    @Query("""
+        SELECT * FROM dose_logs
+        WHERE medicationId = :medId
+          AND status IN ('PENDING', 'SNOOZED')
+          AND scheduledAt >= :fromInclusive
+    """)
+    suspend fun getActionableFrom(medId: Long, fromInclusive: Long): List<DoseLogEntity>
+
+    @Query("""
+        DELETE FROM dose_logs
+        WHERE medicationId = :medId
+          AND status IN ('PENDING', 'SNOOZED')
+          AND scheduledAt >= :fromInclusive
+    """)
+    suspend fun deleteActionableFrom(medId: Long, fromInclusive: Long)
+
     /** Every dose row — used by the one-time de-dup heal to collapse duplicate slots
      *  created by the pre-fix resurrection bug. */
     @Query("SELECT * FROM dose_logs")

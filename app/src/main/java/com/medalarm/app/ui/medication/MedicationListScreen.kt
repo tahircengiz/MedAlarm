@@ -54,6 +54,8 @@ import com.medalarm.app.ui.common.RoutineCatalog
 import com.medalarm.app.ui.common.rememberMedicationPhoto
 import com.medalarm.app.ui.common.resolveMedicationColor
 import com.medalarm.app.ui.common.subtitleText
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 
 @Composable
 fun MedicationListScreen(
@@ -238,6 +240,24 @@ private fun MedicationRow(medication: Medication, onClick: () -> Unit, muted: Bo
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                val pausedUntil = medication.pausedUntil
+                if (medication.isTemporarilyPausedOn() && pausedUntil != null) {
+                    Spacer(Modifier.height(6.dp))
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = MaterialTheme.colorScheme.secondaryContainer
+                    ) {
+                        Text(
+                            text = stringResource(
+                                R.string.med_paused_until_badge,
+                                pausedUntil.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
+                            ),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                        )
+                    }
+                }
             }
         }
     }

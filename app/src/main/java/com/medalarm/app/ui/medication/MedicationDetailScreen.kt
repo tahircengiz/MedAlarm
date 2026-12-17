@@ -242,17 +242,22 @@ fun MedicationDetailScreen(
             }
 
             Spacer(Modifier.height(24.dp))
-            val isTempPaused = med.isTemporarilyPausedOn()
+            val today = LocalDate.now()
+            val isTempPaused = med.isTemporarilyPausedOn(today)
             if (isTempPaused && med.pausedUntil != null) {
+                val daysLeft = (med.pausedUntil.toEpochDay() - today.toEpochDay() + 1).toInt().coerceAtLeast(1)
+                val resumeDate = med.pausedUntil.plusDays(1)
                 Surface(
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(18.dp),
                     color = MaterialTheme.colorScheme.secondaryContainer,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
                         text = stringResource(
-                            R.string.med_paused_until_badge,
-                            med.pausedUntil.format(DATE_FMT)
+                            R.string.med_paused_remaining,
+                            daysLeft,
+                            med.pausedUntil.format(DATE_FMT),
+                            resumeDate.format(DATE_FMT)
                         ),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSecondaryContainer,
@@ -269,11 +274,12 @@ fun MedicationDetailScreen(
                         showPauseChooser = true
                     }
                 },
+                shape = RoundedCornerShape(16.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
                     if (!med.isActive || isTempPaused) stringResource(R.string.med_resume)
-                    else stringResource(R.string.med_pause)
+                    else stringResource(R.string.med_pause_temp_button)
                 )
             }
         }
@@ -281,49 +287,16 @@ fun MedicationDetailScreen(
 
     if (showPauseChooser) {
         val med = state.medication
-        val today = LocalDate.now()
-        AlertDialog(
-            onDismissRequest = { showPauseChooser = false },
-            title = { Text(stringResource(R.string.med_pause_dialog_title)) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(stringResource(R.string.med_pause_dialog_body, med?.name.orEmpty()))
-                    Spacer(Modifier.height(4.dp))
-                    OutlinedButton(
-                        onClick = {
-                            showPauseChooser = false
-                            viewModel.pause(today)
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text(stringResource(R.string.med_pause_today)) }
-                    OutlinedButton(
-                        onClick = {
-                            showPauseChooser = false
-                            viewModel.pause(today.plusDays(2))
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text(stringResource(R.string.med_pause_3_days)) }
-                    OutlinedButton(
-                        onClick = {
-                            showPauseChooser = false
-                            viewModel.pause(today.plusDays(6))
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text(stringResource(R.string.med_pause_7_days)) }
-                    OutlinedButton(
-                        onClick = {
-                            showPauseChooser = false
-                            viewModel.pause(null)
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text(stringResource(R.string.med_pause_indefinite)) }
-                }
+        PauseMedicationDialog(
+            medicationName = med?.name.orEmpty(),
+            onDismiss = { showPauseChooser = false },
+            onPauseDays = { days ->
+                showPauseChooser = false
+                viewModel.pauseForDays(days)
             },
-            confirmButton = {},
-            dismissButton = {
-                TextButton(onClick = { showPauseChooser = false }) {
-                    Text(stringResource(R.string.cancel))
-                }
+            onPauseIndefinitely = {
+                showPauseChooser = false
+                viewModel.pauseIndefinitely()
             }
         )
     }

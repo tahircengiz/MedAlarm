@@ -11,6 +11,7 @@ import com.medalarm.app.domain.repository.RoutineDailyLogRepository
 import com.medalarm.app.domain.repository.SettingsRepository
 import com.medalarm.app.domain.usecase.AlarmRegistrar
 import com.medalarm.app.domain.usecase.MarkDoseTakenUseCase
+import com.medalarm.app.domain.usecase.PauseMedicationUseCase
 import com.medalarm.app.domain.usecase.RevertDoseUseCase
 import com.medalarm.app.domain.usecase.SkipDoseUseCase
 import com.medalarm.app.domain.usecase.SnoozeDoseUseCase
@@ -41,6 +42,8 @@ data class HomeUiState(
     val filter: ItemFilter = ItemFilter.ALL,
     val medications: List<Medication> = emptyList(),
     val doses: List<DoseLog> = emptyList(),
+    /** Active items matching [filter] that are temporarily paused on [selectedDate]. */
+    val pausedMedicationsOnSelectedDate: List<Medication> = emptyList(),
     /** Quick-logged extra counts per routine id on [selectedDate]. */
     val routineExtraCounts: Map<Long, Int> = emptyMap(),
     val routineStreaks: Map<Long, Int> = emptyMap(),
@@ -68,6 +71,7 @@ class HomeViewModel @Inject constructor(
     private val skipDoseUseCase: SkipDoseUseCase,
     private val snoozeDoseUseCase: SnoozeDoseUseCase,
     private val revertDoseUseCase: RevertDoseUseCase,
+    private val pauseMedicationUseCase: PauseMedicationUseCase,
     private val streakCalculator: StreakCalculator,
     private val alarmRegistrar: AlarmRegistrar,
     private val notificationHelper: NotificationHelper,
@@ -153,11 +157,15 @@ class HomeViewModel @Inject constructor(
             if (dayLogs.isEmpty()) 0f
             else dayLogs.count { it.status == com.medalarm.app.domain.model.DoseStatus.TAKEN }.toFloat() / dayLogs.size
         }
+        val pausedOnDate = meds.filter {
+            filter.matches(it.itemKind) && it.isTemporarilyPausedOn(date)
+        }
         HomeUiState(
             selectedDate = date,
             filter = filter,
             medications = meds,
             doses = filteredDoses,
+            pausedMedicationsOnSelectedDate = pausedOnDate,
             routineExtraCounts = selectedExtras,
             routineStreaks = streaks,
             last7DaysRatio = last7,
@@ -238,6 +246,34 @@ class HomeViewModel @Inject constructor(
 
     fun disableVacationMode() = viewModelScope.launch {
         settingsRepository.setVacationMode(enabled = false, untilEpochDay = null)
+    }
+
+    fun pauseMedicationForDays(
+        medicationId: Long,
+        days: Int,
+        activeDoseLogId: Long? = null
+    ) = viewModelScope.launch {
+        if (activeDoseLogId != null) {
+            notificationHelper.cancel(activeDoseLogId)
+        }
+        pauseMedicationUseCase.pauseForDays(medicationId, days)
+        widgetUpdater.refresh()
+    }
+
+    fun pauseMedicationIndefinitely(
+        medicationId: Long,
+        activeDoseLogId: Long? = null
+    ) = viewModelScope.launch {
+        if (activeDoseLogId != null) {
+            notificationHelper.cancel(activeDoseLogId)
+        }
+        pauseMedicationUseCase.pauseIndefinitely(medicationId)
+        widgetUpdater.refresh()
+    }
+
+    fun resumeMedication(medicationId: Long) = viewModelScope.launch {
+        pauseMedicationUseCase.resume(medicationId)
+        widgetUpdater.refresh()
     }
 
     /** Dispatches a configured swipe gesture to the matching dose action. */

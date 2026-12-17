@@ -115,6 +115,7 @@ import com.medalarm.app.ui.common.rememberMedicationPhoto
 import com.medalarm.app.ui.common.resolveMedicationColor
 import com.medalarm.app.ui.common.subtitleText
 import com.medalarm.app.ui.medication.AddMedicationTypeDialog
+import com.medalarm.app.ui.medication.PauseMedicationDialog
 import com.medalarm.app.ui.medication.RoutineTemplateDialog
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -136,6 +137,7 @@ fun HomeScreen(
 ) {
     val state by viewModel.uiState.collectAsState()
     var actionDose by remember { mutableStateOf<DoseLog?>(null) }
+    var pauseTarget by remember { mutableStateOf<Pair<Medication, Long?>?>(null) }
     var showAddTypeChooser by remember { mutableStateOf(false) }
     var showRoutineTemplates by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
@@ -263,6 +265,13 @@ fun HomeScreen(
                         onSelect = viewModel::setFilter,
                         modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 6.dp)
                     )
+                    if (state.pausedMedicationsOnSelectedDate.isNotEmpty()) {
+                        PausedMedicationsStrip(
+                            paused = state.pausedMedicationsOnSelectedDate,
+                            onOpen = onOpenMedication,
+                            onResume = viewModel::resumeMedication
+                        )
+                    }
                     DoseList(
                         medications = state.medications,
                         doses = state.doses,
@@ -329,9 +338,33 @@ fun HomeScreen(
                 onSkip = { viewModel.skip(dose.id); actionDose = null },
                 onSnooze = { viewModel.snooze(dose.id); actionDose = null },
                 onUndo = { viewModel.revert(dose.id); actionDose = null },
+                onPauseTemporarily = {
+                    actionDose = null
+                    pauseTarget = med to dose.id
+                },
                 onOpenMedication = { actionDose = null; onOpenMedication(med.id) }
             )
         }
+    }
+
+    pauseTarget?.let { (med, activeDoseId) ->
+        PauseMedicationDialog(
+            medicationName = med.name,
+            onDismiss = { pauseTarget = null },
+            onPauseDays = { days ->
+                pauseTarget = null
+                viewModel.pauseMedicationForDays(med.id, days, activeDoseId)
+                val msg = context.getString(R.string.home_paused_snackbar, med.name, days)
+                scope.launch {
+                    snackbarHostState.currentSnackbarData?.dismiss()
+                    snackbarHostState.showSnackbar(msg, duration = SnackbarDuration.Short)
+                }
+            },
+            onPauseIndefinitely = {
+                pauseTarget = null
+                viewModel.pauseMedicationIndefinitely(med.id, activeDoseId)
+            }
+        )
     }
 }
 
@@ -602,6 +635,64 @@ private fun AuraSmallNavButton(
             contentDescription = contentDescription,
             tint = Color.White
         )
+    }
+}
+
+@Composable
+private fun PausedMedicationsStrip(
+    paused: List<Medication>,
+    onOpen: (Long) -> Unit,
+    onResume: (Long) -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        paused.forEach { med ->
+            val until = med.pausedUntil ?: return@forEach
+            Surface(
+                onClick = { onOpen(med.id) },
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.72f),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 12.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        Icons.Outlined.Snooze,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = stringResource(
+                            R.string.home_paused_banner_item,
+                            med.name,
+                            until.format(DATE_FMT_LONG)
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(onClick = { onResume(med.id) }) {
+                        Text(
+                            stringResource(R.string.med_resume_now),
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -1459,6 +1550,7 @@ private fun DoseActionDialog(
     onSkip: () -> Unit,
     onSnooze: () -> Unit,
     onUndo: () -> Unit,
+    onPauseTemporarily: () -> Unit,
     onOpenMedication: () -> Unit
 ) {
     val actionable = dose.status == DoseStatus.PENDING || dose.status == DoseStatus.SNOOZED
@@ -1524,6 +1616,13 @@ private fun DoseActionDialog(
                     ) {
                         Text(stringResource(R.string.dose_action_undo), style = MaterialTheme.typography.titleMedium)
                     }
+                }
+                OutlinedButton(
+                    onClick = onPauseTemporarily,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth().height(48.dp)
+                ) {
+                    Text(stringResource(R.string.med_pause_temp_button))
                 }
                 TextButton(onClick = onOpenMedication, modifier = Modifier.fillMaxWidth()) {
                     Text(
