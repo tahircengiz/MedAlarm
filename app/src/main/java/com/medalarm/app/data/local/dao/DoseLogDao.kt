@@ -155,4 +155,24 @@ interface DoseLogDao {
 
     @Query("DELETE FROM dose_logs WHERE id IN (:ids)")
     suspend fun deleteByIds(ids: List<Long>)
+
+    /** Moves a single dose to a new time (today's one-off reschedule) without altering the schedule. */
+    @Query("""
+        UPDATE dose_logs
+        SET scheduledAt = :scheduledAt, status = 'PENDING', snoozeUntil = NULL, snoozeCount = 0
+        WHERE id = :id
+    """)
+    suspend fun reschedule(id: Long, scheduledAt: Long)
+
+    /** Attaches or clears a short note on a specific dose log. */
+    @Query("UPDATE dose_logs SET note = :note WHERE id = :id")
+    suspend fun updateNote(id: Long, note: String?)
+
+    /** All TAKEN doses whose actionAt (or scheduledAt fallback) is at or after [sinceMillis]. */
+    @Query("""
+        SELECT * FROM dose_logs
+        WHERE status = 'TAKEN' AND COALESCE(actionAt, scheduledAt) >= :sinceMillis
+        ORDER BY COALESCE(actionAt, scheduledAt) DESC
+    """)
+    suspend fun findTakenSince(sinceMillis: Long): List<DoseLogEntity>
 }

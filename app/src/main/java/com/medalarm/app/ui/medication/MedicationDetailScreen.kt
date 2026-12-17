@@ -89,6 +89,7 @@ fun MedicationDetailScreen(
     var showPhotoViewer by remember { mutableStateOf(false) }
     var confirmPhotoDelete by remember { mutableStateOf(false) }
     var showPauseChooser by remember { mutableStateOf(false) }
+    var showTempDosageDialog by remember { mutableStateOf(false) }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -214,12 +215,29 @@ fun MedicationDetailScreen(
                     if (t % 1f == 0f) t.toInt().toString() else t.toString()
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        "$amount ${med.unit.localizedLabel()}" +
-                            if (threshold != null) " (≤ $threshold)" else "",
-                        style = MaterialTheme.typography.bodyLarge,
-                        modifier = Modifier.weight(1f)
-                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            "$amount ${med.unit.localizedLabel()}" +
+                                if (threshold != null) " (≤ $threshold)" else "",
+                            style = MaterialTheme.typography.bodyLarge
+                        )
+                        state.stockEstimate?.let { est ->
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = if (est.daysRemaining <= 0) {
+                                    stringResource(R.string.stock_out_today)
+                                } else {
+                                    stringResource(
+                                        R.string.stock_days_left,
+                                        est.daysRemaining,
+                                        est.estimatedDepletionDate.format(DATE_FMT)
+                                    )
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
                     TextButton(onClick = { showEditStock = true }) {
                         Text(stringResource(R.string.med_edit_stock))
                     }
@@ -243,6 +261,53 @@ fun MedicationDetailScreen(
 
             Spacer(Modifier.height(24.dp))
             val today = LocalDate.now()
+
+            // Temporary dosage override (medications only)
+            if (!med.isRoutine && !med.isAsNeeded) {
+                val hasTempDose = med.hasActiveTempDosageOn(today)
+                if (hasTempDose && med.tempDosageAmount != null && med.tempDosageUntil != null) {
+                    val tempAmtStr = if (med.tempDosageAmount % 1f == 0f) {
+                        med.tempDosageAmount.toInt().toString()
+                    } else med.tempDosageAmount.toString()
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = MaterialTheme.colorScheme.tertiaryContainer,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp)
+                        ) {
+                            Text(
+                                text = stringResource(
+                                    R.string.temp_dosage_active_badge,
+                                    "$tempAmtStr ${med.unit.localizedLabel()}",
+                                    med.tempDosageUntil.format(DATE_FMT)
+                                ),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                modifier = Modifier.weight(1f)
+                            )
+                            TextButton(onClick = { viewModel.clearTempDosage() }) {
+                                Text(stringResource(R.string.temp_dosage_revert_btn))
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                } else {
+                    OutlinedButton(
+                        onClick = { showTempDosageDialog = true },
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(stringResource(R.string.temp_dosage_btn))
+                    }
+                    Spacer(Modifier.height(10.dp))
+                }
+            }
+
             val isTempPaused = med.isTemporarilyPausedOn(today)
             if (isTempPaused && med.pausedUntil != null) {
                 val daysLeft = (med.pausedUntil.toEpochDay() - today.toEpochDay() + 1).toInt().coerceAtLeast(1)
@@ -282,6 +347,19 @@ fun MedicationDetailScreen(
                     else stringResource(R.string.med_pause_temp_button)
                 )
             }
+        }
+    }
+
+    if (showTempDosageDialog) {
+        state.medication?.let { med ->
+            TempDosageDialog(
+                medication = med,
+                onDismiss = { showTempDosageDialog = false },
+                onConfirm = { tempAmount, days ->
+                    showTempDosageDialog = false
+                    viewModel.setTempDosage(tempAmount, days)
+                }
+            )
         }
     }
 

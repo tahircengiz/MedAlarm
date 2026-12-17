@@ -3,10 +3,12 @@ package com.medalarm.app.data.alarm
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import com.medalarm.app.domain.model.DoseStatus
 import com.medalarm.app.domain.model.Medication
 import com.medalarm.app.domain.model.UserSettings
 import com.medalarm.app.domain.repository.DoseLogRepository
 import com.medalarm.app.domain.repository.MedicationRepository
+import com.medalarm.app.domain.repository.RoutineDailyLogRepository
 import com.medalarm.app.domain.repository.SettingsRepository
 import com.medalarm.app.domain.usecase.AlarmRegistrar
 import com.medalarm.app.domain.usecase.GenerateUpcomingDosesUseCase
@@ -17,10 +19,12 @@ import com.medalarm.app.widget.WidgetUpdater
 import dagger.hilt.android.AndroidEntryPoint
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import timber.log.Timber
 import javax.inject.Inject
@@ -37,6 +41,7 @@ class MedicationAlarmReceiver : BroadcastReceiver() {
 
     @Inject lateinit var doseLogRepository: DoseLogRepository
     @Inject lateinit var medicationRepository: MedicationRepository
+    @Inject lateinit var routineDailyLogRepository: RoutineDailyLogRepository
     @Inject lateinit var settingsRepository: SettingsRepository
     @Inject lateinit var notificationHelper: NotificationHelper
     @Inject lateinit var generateUpcomingDosesUseCase: GenerateUpcomingDosesUseCase
@@ -75,11 +80,26 @@ class MedicationAlarmReceiver : BroadcastReceiver() {
                 val snoozeEnabled = settings.maxSnoozeCount == 0 ||
                     log.snoozeCount < settings.maxSnoozeCount
 
+                val goalLabel = if (medication.hasDailyGoal && medication.dailyGoalTarget != null) {
+                    val zone = ZoneId.systemDefault()
+                    val start = today.atStartOfDay(zone).toInstant()
+                    val end = today.plusDays(1).atStartOfDay(zone).toInstant()
+                    val todayTaken = doseLogRepository
+                        .observeRangeForMedication(medication.id, start, end)
+                        .first()
+                        .count { it.status == DoseStatus.TAKEN }
+                    val extra = routineDailyLogRepository.observeForDate(today).first()[medication.id] ?: 0
+                    val totalNow = todayTaken + extra
+                    val unitPart = medication.dailyGoalUnit?.takeIf { it.isNotBlank() }?.let { " $it" }.orEmpty()
+                    "$totalNow/${medication.dailyGoalTarget}$unitPart"
+                } else null
+
                 notificationHelper.postMedicationAlarm(
                     doseLog = log,
                     medication = medication,
                     snoozeButtonEnabled = snoozeEnabled,
-                    quietHoursActive = quietHoursActive
+                    quietHoursActive = quietHoursActive,
+                    goalProgressLabel = goalLabel
                 )
 
                 // No-response re-reminder: if the user doesn't act within one snooze

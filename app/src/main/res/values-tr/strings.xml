@@ -470,4 +470,58 @@
     <string name="med_resume_now">Devam et</string>
     <string name="home_paused_banner_item">%1$s · %2$s dahil duraklatıldı</string>
     <string name="home_paused_snackbar">%1$s %2$d gün duraklatıldı</string>
+
+    <!-- Gerektiğinde (PRN) ilaçlar -->
+    <string name="prn_section_title">Gerektiğinde (PRN)</string>
+    <string name="prn_form_toggle">Yalnızca gerektiğinde alınır (alarm yok)</string>
+    <string name="prn_form_hint">Ağrı kesici, mide ilacı veya alerji spreyi gibi düzenli alarmı olmayan ilaçlar için. İstediğin an tek dokunuşla kaydet.</string>
+    <string name="prn_min_interval_label">Dozlar arası en az bekleme (isteğe bağlı)</string>
+    <string name="prn_min_interval_none">Yok</string>
+    <string name="prn_min_interval_hours">%1$d saat</string>
+    <string name="prn_last_taken">Son doz: %1$s önce</string>
+    <string name="prn_not_taken_recently">Yakın zamanda alınmadı</string>
+    <string name="prn_wait_warning">%1$s daha beklemen önerilir (en az %2$d sa)</string>
+    <string name="prn_log_btn">+ Aldım</string>
+    <string name="prn_logged_snackbar">%1$s dozu kaydedildi</string>
+    <string name="prn_confirm_early_title">Son dozdan bu yana süre dolmadı</string>
+    <string name="prn_confirm_early_body">%1$s yakın zamanda alındı. Güvenlik için %2$s daha beklemen önerilir (en az %3$d saat). Yine de kaydetmek ister misin?</string>
+    <string name="prn_confirm_anyway">Yine de kaydet</string>
+
+    <!-- Bugünkü dozu başka saate kaydırma -->
+    <string name="dose_action_reschedule">Bugünkü saati değiştir</string>
+    <string name="dose_rescheduled_snackbar">%1$s bugün için %2$s saatine alındı</string>
+
+    <!-- Geçici doz değişikliği -->
+    <string name="temp_dosage_btn">Geçici doz değiştir (X gün)</string>
+    <string name="temp_dosage_dialog_title">Geçici doz değişikliği</string>
+    <string name="temp_dosage_dialog_body">%1$s dozunu geçici olarak değiştir. Süre bitince otomatik %2$s dozuna döner.</string>
+    <string name="temp_dosage_amount_label">Geçici miktar</string>
+    <string name="temp_dosage_preview">%2$d gün boyunca %1$s (%3$s dahil) · %5$s tarihinde otomatik %4$s dozuna döner</string>
+    <string name="temp_dosage_active_badge">Geçici doz: %1$s (%2$s dahil)</string>
+    <string name="temp_dosage_revert_btn">Normale dön</string>
+
+    <!-- Stok gün tahmini -->
+    <string name="stock_days_left">~%1$d gün yeter (%2$s)</string>
+    <string name="stock_out_today">Bugün bitiyor</string>
+
+    <!-- İlaçlar arası minimum aralık -->
+    <string name="spacing_section_title">Diğer ilaçla minimum aralık</string>
+    <string name="spacing_section_hint">Birlikte alınmaması gereken ilaçlarda (örn. tiroid ve demir) erken almaya çalışırsan uyarır.</string>
+    <string name="spacing_none">Yok</string>
+    <string name="spacing_hours_label">En az bekleme</string>
+    <string name="spacing_conflict_title">İlaç aralığı uyarısı</string>
+    <string name="spacing_conflict_body">%1$s %2$s önce alındı. %5$s için %3$s daha beklemen önerilir (en az %4$d saat).</string>
+    <string name="spacing_conflict_take_anyway">Yine de aldım</string>
+    <string name="spacing_conflict_wait">Bekle</string>
+
+    <!-- Doz & günlük sağlık notları -->
+    <string name="dose_note_hint">Kısa not ekle (yan etki, öğün…)</string>
+    <string name="dose_note_save">Notu kaydet</string>
+    <string name="daily_note_add">Bugünün sağlık notu (tansiyon, şeker, semptom…)</string>
+    <string name="daily_note_title">Sağlık notu — %1$s</string>
+    <string name="daily_note_placeholder">örn. Açlık şekeri 108, tansiyon 12/8, hafif baş ağrısı…</string>
+    <string name="daily_note_chip_bp">Tansiyon: </string>
+    <string name="daily_note_chip_glucose">Şeker: </string>
+    <string name="daily_note_chip_symptom">Semptom: </string>
+    <string name="pdf_notes_section">Sağlık ve Doz Notları</string>
 </resources>

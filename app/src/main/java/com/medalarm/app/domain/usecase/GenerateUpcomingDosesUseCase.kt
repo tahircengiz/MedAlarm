@@ -45,7 +45,7 @@ class GenerateUpcomingDosesUseCase @Inject constructor(
         now: Instant = Instant.now()
     ) {
         val medication = medicationRepository.get(medicationId) ?: return
-        if (!medication.isActive) return
+        if (!medication.isActive || medication.isAsNeeded) return
         val schedules = medicationRepository.getSchedules(medicationId)
         if (schedules.isEmpty()) return
 
@@ -122,13 +122,14 @@ class GenerateUpcomingDosesUseCase @Inject constructor(
                 scheduledAt = next
             )
             if (existing == null) {
+                val doseDate = next.atZone(zone).toLocalDate()
                 doseLogRepository.insert(
                     DoseLog(
                         medicationId = medication.id,
                         scheduleId = schedule.id,
                         scheduledAt = next,
                         status = DoseStatus.PENDING,
-                        dosageAmountSnapshot = medication.dosageAmount,
+                        dosageAmountSnapshot = medication.effectiveDosageOn(doseDate),
                         unitSnapshot = medication.unit
                     )
                 )

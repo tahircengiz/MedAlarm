@@ -57,9 +57,12 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.medalarm.app.R
 import com.medalarm.app.domain.model.Medication
+import com.medalarm.app.domain.usecase.StockRunoutEstimate
 import com.medalarm.app.ui.common.localizedLabel
 import com.medalarm.app.ui.common.rememberMedicationPhoto
 import com.medalarm.app.ui.common.resolveMedicationColor
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 
 /**
  * Stock overview reached from the Home top bar: every active medication with its
@@ -115,6 +118,7 @@ fun StockScreen(
                 items(state.tracked, key = { "t-${it.id}" }) { med ->
                     StockRow(
                         medication = med,
+                        estimate = state.estimatesById[med.id],
                         onClick = { onOpenMedication(med.id) },
                         onRefill = { refillFor = med }
                     )
@@ -162,6 +166,7 @@ fun StockScreen(
 @Composable
 private fun StockRow(
     medication: Medication,
+    estimate: StockRunoutEstimate? = null,
     onClick: () -> Unit,
     onRefill: (() -> Unit)?
 ) {
@@ -234,6 +239,23 @@ private fun StockRow(
                                 else MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
+                if (estimate != null) {
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = if (estimate.daysRemaining <= 0) {
+                            stringResource(R.string.stock_out_today)
+                        } else {
+                            stringResource(
+                                R.string.stock_days_left,
+                                estimate.daysRemaining,
+                                estimate.estimatedDepletionDate.format(STOCK_DATE_FMT)
+                            )
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (low) MaterialTheme.colorScheme.error
+                                else MaterialTheme.colorScheme.primary
+                    )
+                }
             }
 
             if (onRefill != null) {
@@ -294,6 +316,8 @@ private fun RefillDialog(
         }
     )
 }
+
+private val STOCK_DATE_FMT: DateTimeFormatter = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
 
 private fun Float.toCleanString(): String =
     if (this % 1f == 0f) this.toInt().toString() else this.toString()

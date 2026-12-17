@@ -13,7 +13,8 @@ internal fun DoseLogEntity.toDomain(): DoseLog = DoseLog(
     snoozeCount = snoozeCount,
     snoozeUntil = snoozeUntil,
     dosageAmountSnapshot = dosageAmountSnapshot,
-    unitSnapshot = unitSnapshot
+    unitSnapshot = unitSnapshot,
+    note = note
 )
 
 internal fun DoseLog.toEntity(): DoseLogEntity = DoseLogEntity(
@@ -26,5 +27,6 @@ internal fun DoseLog.toEntity(): DoseLogEntity = DoseLogEntity(
     snoozeCount = snoozeCount,
     snoozeUntil = snoozeUntil,
     dosageAmountSnapshot = dosageAmountSnapshot,
-    unitSnapshot = unitSnapshot
+    unitSnapshot = unitSnapshot,
+    note = note
 )

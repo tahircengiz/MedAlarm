@@ -5,6 +5,7 @@ import android.graphics.Paint
 import android.graphics.pdf.PdfDocument
 import android.net.Uri
 import com.medalarm.app.R
+import com.medalarm.app.data.local.dao.DailyHealthNoteDao
 import com.medalarm.app.data.local.dao.DoseLogDao
 import com.medalarm.app.data.local.dao.MedicationDao
 import com.medalarm.app.domain.model.DoseStatus
@@ -33,7 +34,8 @@ import javax.inject.Singleton
 class PdfReportBuilder @Inject constructor(
     @ApplicationContext private val context: Context,
     private val medicationDao: MedicationDao,
-    private val doseLogDao: DoseLogDao
+    private val doseLogDao: DoseLogDao,
+    private val dailyHealthNoteDao: DailyHealthNoteDao
 ) {
 
     suspend fun export(target: Uri, days: Int = 30): Result<Unit> = runCatching {
@@ -45,7 +47,11 @@ class PdfReportBuilder @Inject constructor(
 
             // Doctor report includes medications only (daily wellness routines are excluded).
             val meds = medicationDao.observeAll().first().filter { it.itemKind == ItemKind.MEDICATION }
+            val medsById = meds.associateBy { it.id }
             val logs = doseLogDao.observeRange(start.toEpochMilli(), end.toEpochMilli()).first()
+            val healthNotes = dailyHealthNoteDao
+                .observeRange(today.minusDays(days.toLong() - 1), today)
+                .first()
 
             val byMed = logs.groupBy { it.medicationId }
             val rows = meds.map { med ->
@@ -55,11 +61,25 @@ class PdfReportBuilder @Inject constructor(
                 Row(med.name, med.unit.name.lowercase(), taken, total)
             }
 
+            // Collect daily health notes + medication dose notes (most recent first)
+            val noteLines = buildList {
+                healthNotes.forEach { n ->
+                    add("${n.date.format(DATE_FMT)} · ${n.content.replace('\n', ' ')}")
+                }
+                logs.filter { !it.note.isNullOrBlank() && it.medicationId in medsById }
+                    .sortedByDescending { it.scheduledAt }
+                    .forEach { l ->
+                        val medName = medsById[l.medicationId]?.name.orEmpty()
+                        val d = l.scheduledAt.atZone(zone).toLocalDate().format(DATE_FMT)
+                        add("$d · $medName: ${l.note}")
+                    }
+            }
+
             val doc = PdfDocument()
             try {
                 val pageInfo = PdfDocument.PageInfo.Builder(A4_WIDTH, A4_HEIGHT, 1).create()
                 val page = doc.startPage(pageInfo)
-                drawPage(page, today, days, rows)
+                drawPage(page, today, days, rows, noteLines)
                 doc.finishPage(page)
 
                 context.contentResolver.openOutputStream(target, "w")?.use { stream ->
@@ -71,7 +91,13 @@ class PdfReportBuilder @Inject constructor(
         }
     }.onFailure { Timber.e(it, "PDF export failed") }
 
-    private fun drawPage(page: PdfDocument.Page, today: LocalDate, days: Int, rows: List<Row>) {
+    private fun drawPage(
+        page: PdfDocument.Page,
+        today: LocalDate,
+        days: Int,
+        rows: List<Row>,
+        noteLines: List<String>
+    ) {
         val canvas = page.canvas
         val titlePaint = Paint().apply {
             color = 0xFF00696C.toInt()
@@ -133,7 +159,27 @@ class PdfReportBuilder @Inject constructor(
                 val pct = if (row.total > 0) (row.taken * 100 / row.total) else 0
                 canvas.drawText("$pct%", (A4_WIDTH - MARGIN - 80).toFloat(), y, bodyPaint)
                 y += 22f
-                if (y > A4_HEIGHT - 100) return@forEach   // single-page truncation
+                if (y > A4_HEIGHT - 140) return@forEach   // leave space for notes & footer
+            }
+        }
+
+        if (noteLines.isNotEmpty() && y < A4_HEIGHT - 120) {
+            y += 14f
+            canvas.drawLine(MARGIN.toFloat(), y, (A4_WIDTH - MARGIN).toFloat(), y, divider)
+            y += 18f
+            canvas.drawText(
+                context.getString(R.string.pdf_notes_section),
+                MARGIN.toFloat(),
+                y,
+                labelPaint.apply { isFakeBoldText = true }
+            )
+            labelPaint.isFakeBoldText = false
+            y += 16f
+            noteLines.forEach { line ->
+                if (y > A4_HEIGHT - 78) return@forEach
+                val clipped = if (line.length > 88) line.take(85) + "..." else line
+                canvas.drawText("• $clipped", MARGIN.toFloat(), y, labelPaint)
+                y += 15f
             }
         }
 

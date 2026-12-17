@@ -54,4 +54,13 @@ interface DoseLogRepository {
 
     /** Deletes dose rows by id (used by the de-dup heal). */
     suspend fun deleteByIds(ids: List<Long>)
+
+    /** Moves a single dose to [newScheduledAt] and resets it to PENDING. */
+    suspend fun reschedule(id: Long, newScheduledAt: Instant)
+
+    /** Saves or clears a short note attached to a dose log. */
+    suspend fun updateNote(id: Long, note: String?)
+
+    /** TAKEN doses taken at or after [since], ordered most-recent first (PRN & spacing checks). */
+    suspend fun findTakenSince(since: Instant): List<DoseLog>
 }

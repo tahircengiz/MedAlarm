@@ -153,6 +153,9 @@ private class OrphanFakeDoseRepo(vararg initial: DoseLog) : DoseLogRepository {
     override suspend fun deleteFuturePending(medicationId: Long, after: Instant) = nyi()
     override suspend fun getActionableFrom(medicationId: Long, fromInclusive: Instant) = nyi()
     override suspend fun deleteActionableFrom(medicationId: Long, fromInclusive: Instant) = nyi()
+    override suspend fun reschedule(id: Long, newScheduledAt: Instant) = nyi()
+    override suspend fun updateNote(id: Long, note: String?) = nyi()
+    override suspend fun findTakenSince(since: Instant) = nyi()
     private fun nyi(): Nothing = throw NotImplementedError("not used in test")
 }
 

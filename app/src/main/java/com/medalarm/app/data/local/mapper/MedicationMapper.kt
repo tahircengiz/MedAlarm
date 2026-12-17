@@ -23,6 +23,12 @@ internal fun MedicationEntity.toDomain(): Medication = Medication(
     dailyGoalUnit = dailyGoalUnit,
     soundKey = soundKey,
     pausedUntil = pausedUntil,
+    isAsNeeded = isAsNeeded,
+    minIntervalHours = minIntervalHours,
+    tempDosageAmount = tempDosageAmount,
+    tempDosageUntil = tempDosageUntil,
+    spacingMedicationId = spacingMedicationId,
+    spacingHours = spacingHours,
     createdAt = createdAt,
     updatedAt = updatedAt
 )
@@ -47,6 +53,12 @@ internal fun Medication.toEntity(): MedicationEntity = MedicationEntity(
     dailyGoalUnit = dailyGoalUnit,
     soundKey = soundKey,
     pausedUntil = pausedUntil,
+    isAsNeeded = isAsNeeded,
+    minIntervalHours = minIntervalHours,
+    tempDosageAmount = tempDosageAmount,
+    tempDosageUntil = tempDosageUntil,
+    spacingMedicationId = spacingMedicationId,
+    spacingHours = spacingHours,
     createdAt = createdAt,
     updatedAt = updatedAt
 )

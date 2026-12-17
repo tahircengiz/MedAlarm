@@ -49,8 +49,8 @@ android {
         //   versionCode is monotonically increasing — bump for every CI-released build
         //   The CI release process bumps versionCode automatically; do not edit
         //   versionCode manually except for major resets at a final release.
-        versionCode = 28
-        versionName = "0.1.0-beta27"
+        versionCode = 29
+        versionName = "0.2.0-beta1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true

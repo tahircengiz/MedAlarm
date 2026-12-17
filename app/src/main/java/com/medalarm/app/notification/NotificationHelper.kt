@@ -23,7 +23,8 @@ class NotificationHelper @Inject constructor(
         medication: Medication,
         snoozeButtonEnabled: Boolean,
         reAlert: Boolean = false,
-        quietHoursActive: Boolean = false
+        quietHoursActive: Boolean = false,
+        goalProgressLabel: String? = null
     ) {
         val notifId = notificationIdFor(doseLog.id)
 
@@ -54,7 +55,11 @@ class NotificationHelper @Inject constructor(
         )
 
         val isRoutine = medication.isRoutine
-        val title = medication.name
+        val title = if (isRoutine && !goalProgressLabel.isNullOrBlank()) {
+            "${medication.name} · $goalProgressLabel"
+        } else {
+            medication.name
+        }
         val text = if (isRoutine) {
             medication.notes?.takeIf { it.isNotBlank() }
                 ?: context.getString(R.string.routine_reminder_body)

@@ -52,6 +52,21 @@ data class Medication(
     /** Optional inclusive date through which reminders are temporarily paused (vacation / break). */
     val pausedUntil: LocalDate? = null,
 
+    /** True for PRN ("as-needed") medications that have no fixed alarm schedule. */
+    val isAsNeeded: Boolean = false,
+    /** Optional minimum hours between doses for PRN safety guidance (e.g. 6h for paracetamol). */
+    val minIntervalHours: Int? = null,
+
+    /** Optional temporary dosage override (e.g. half tablet for X days). */
+    val tempDosageAmount: Float? = null,
+    /** Inclusive date through which [tempDosageAmount] applies; reverts to [dosageAmount] next day. */
+    val tempDosageUntil: LocalDate? = null,
+
+    /** Optional paired medication ID that must be spaced apart from this medication. */
+    val spacingMedicationId: Long? = null,
+    /** Minimum separation in hours between this medication and [spacingMedicationId]. */
+    val spacingHours: Int? = null,
+
     val createdAt: Instant,
     val updatedAt: Instant
 ) {
@@ -61,4 +76,10 @@ data class Medication(
 
     fun isTemporarilyPausedOn(date: LocalDate = LocalDate.now()): Boolean =
         pausedUntil != null && !date.isAfter(pausedUntil)
+
+    fun hasActiveTempDosageOn(date: LocalDate = LocalDate.now()): Boolean =
+        tempDosageAmount != null && tempDosageUntil != null && !date.isAfter(tempDosageUntil)
+
+    fun effectiveDosageOn(date: LocalDate = LocalDate.now()): Float =
+        if (hasActiveTempDosageOn(date)) tempDosageAmount!! else dosageAmount
 }

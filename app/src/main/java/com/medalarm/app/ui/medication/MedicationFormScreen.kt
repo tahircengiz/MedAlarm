@@ -169,9 +169,15 @@ fun MedicationFormScreen(
                 }
                 else -> {
                     item { FormAuraCard { PhotoSection(state, viewModel) } }
-                    item { FormAuraCard { ScheduleSection(state, viewModel, showMealRelation = true) } }
-                    item { FormAuraCard { SoundPickerSection(state, viewModel) } }
-                    item { FormAuraCard { TreatmentWindowSection(state, viewModel) } }
+                    item { FormAuraCard { AsNeededSection(state, viewModel) } }
+                    if (!state.isAsNeeded) {
+                        item { FormAuraCard { ScheduleSection(state, viewModel, showMealRelation = true) } }
+                        item { FormAuraCard { SoundPickerSection(state, viewModel) } }
+                        item { FormAuraCard { TreatmentWindowSection(state, viewModel) } }
+                    }
+                    if (state.otherMedications.isNotEmpty()) {
+                        item { FormAuraCard { SpacingSection(state, viewModel) } }
+                    }
                     item { FormAuraCard { StockSection(state, viewModel) } }
                     item { FormAuraCard { NotesSection(state, viewModel) } }
                 }
@@ -1055,6 +1061,107 @@ private fun DailyGoalSection(state: MedicationFormState, vm: MedicationFormViewM
                         selected = state.dailyGoalUnit.equals(preset, ignoreCase = true),
                         onClick = { vm.update { it.copy(dailyGoalUnit = preset) } },
                         label = { Text(preset) }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AsNeededSection(state: MedicationFormState, vm: MedicationFormViewModel) {
+    Column {
+        SectionLabel(stringResource(R.string.prn_section_title))
+        Spacer(Modifier.height(6.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(
+                checked = state.isAsNeeded,
+                onCheckedChange = { checked -> vm.update { it.copy(isAsNeeded = checked) } }
+            )
+            Text(stringResource(R.string.prn_form_toggle), style = MaterialTheme.typography.bodyLarge)
+        }
+        Text(
+            stringResource(R.string.prn_form_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 12.dp)
+        )
+        if (state.isAsNeeded) {
+            Spacer(Modifier.height(12.dp))
+            Text(
+                stringResource(R.string.prn_min_interval_label),
+                style = MaterialTheme.typography.bodyMedium
+            )
+            Spacer(Modifier.height(6.dp))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                FilterChip(
+                    selected = state.minIntervalHours == null,
+                    onClick = { vm.update { it.copy(minIntervalHours = null) } },
+                    label = { Text(stringResource(R.string.prn_min_interval_none)) }
+                )
+                listOf(4, 6, 8, 12).forEach { hours ->
+                    FilterChip(
+                        selected = state.minIntervalHours == hours,
+                        onClick = { vm.update { it.copy(minIntervalHours = hours) } },
+                        label = { Text(stringResource(R.string.prn_min_interval_hours, hours)) }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SpacingSection(state: MedicationFormState, vm: MedicationFormViewModel) {
+    Column {
+        SectionLabel(stringResource(R.string.spacing_section_title))
+        Spacer(Modifier.height(4.dp))
+        Text(
+            stringResource(R.string.spacing_section_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.height(10.dp))
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            FilterChip(
+                selected = state.spacingMedicationId == null,
+                onClick = { vm.update { it.copy(spacingMedicationId = null, spacingHours = null) } },
+                label = { Text(stringResource(R.string.spacing_none)) }
+            )
+            state.otherMedications.forEach { other ->
+                FilterChip(
+                    selected = state.spacingMedicationId == other.id,
+                    onClick = {
+                        vm.update {
+                            it.copy(
+                                spacingMedicationId = other.id,
+                                spacingHours = it.spacingHours ?: 2
+                            )
+                        }
+                    },
+                    label = { Text(other.name) }
+                )
+            }
+        }
+        if (state.spacingMedicationId != null) {
+            Spacer(Modifier.height(10.dp))
+            Text(stringResource(R.string.spacing_hours_label), style = MaterialTheme.typography.bodyMedium)
+            Spacer(Modifier.height(6.dp))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                listOf(1, 2, 3, 4, 6).forEach { h ->
+                    FilterChip(
+                        selected = (state.spacingHours ?: 2) == h,
+                        onClick = { vm.update { it.copy(spacingHours = h) } },
+                        label = { Text(stringResource(R.string.prn_min_interval_hours, h)) }
                     )
                 }
             }

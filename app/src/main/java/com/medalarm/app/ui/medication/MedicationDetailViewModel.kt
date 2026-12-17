@@ -13,8 +13,11 @@ import com.medalarm.app.domain.repository.RoutineDailyLogRepository
 import com.medalarm.app.domain.usecase.AlarmRegistrar
 import com.medalarm.app.domain.usecase.GenerateUpcomingDosesUseCase
 import com.medalarm.app.domain.usecase.PauseMedicationUseCase
+import com.medalarm.app.domain.usecase.StockEstimator
+import com.medalarm.app.domain.usecase.StockRunoutEstimate
 import com.medalarm.app.domain.usecase.StreakCalculator
 import com.medalarm.app.domain.usecase.StreakSummary
+import com.medalarm.app.domain.usecase.TempDosageUseCase
 import com.medalarm.app.ui.navigation.Routes
 import com.medalarm.app.widget.WidgetUpdater
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -35,6 +38,7 @@ data class MedicationDetailUiState(
     /** Today's scheduled TAKEN count + quick-logged extra count for goal-enabled routines. */
     val todayTakenCount: Int = 0,
     val todayExtraCount: Int = 0,
+    val stockEstimate: StockRunoutEstimate? = null,
     val isLoading: Boolean = true
 )
 
@@ -46,6 +50,7 @@ class MedicationDetailViewModel @Inject constructor(
     private val routineDailyLogRepository: RoutineDailyLogRepository,
     private val generateUpcomingDosesUseCase: GenerateUpcomingDosesUseCase,
     private val pauseMedicationUseCase: PauseMedicationUseCase,
+    private val tempDosageUseCase: TempDosageUseCase,
     private val streakCalculator: StreakCalculator,
     private val alarmRegistrar: AlarmRegistrar,
     private val photoStore: MedicationPhotoStore,
@@ -102,6 +107,7 @@ class MedicationDetailViewModel @Inject constructor(
             streak = streak,
             todayTakenCount = todayTaken,
             todayExtraCount = todayExtra,
+            stockEstimate = med?.let { StockEstimator.estimate(it, schedules, today) },
             isLoading = false
         )
     }.stateIn(
@@ -131,6 +137,20 @@ class MedicationDetailViewModel @Inject constructor(
             pauseMedicationUseCase.resume(medicationId)
             widgetUpdater.refresh()
             onDone()
+        }
+    }
+
+    fun setTempDosage(amount: Float, days: Int) {
+        viewModelScope.launch {
+            tempDosageUseCase.setTempDosage(medicationId, amount, days)
+            widgetUpdater.refresh()
+        }
+    }
+
+    fun clearTempDosage() {
+        viewModelScope.launch {
+            tempDosageUseCase.clearTempDosage(medicationId)
+            widgetUpdater.refresh()
         }
     }
 

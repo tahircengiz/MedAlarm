@@ -43,5 +43,6 @@ data class DoseLogEntity(
     val snoozeCount: Int = 0,
     val snoozeUntil: Instant? = null,
     val dosageAmountSnapshot: Float,
-    val unitSnapshot: MedicationUnit
+    val unitSnapshot: MedicationUnit,
+    val note: String? = null
 )

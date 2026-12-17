@@ -6,10 +6,12 @@ import androidx.room.TypeConverters
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.medalarm.app.data.local.converter.Converters
+import com.medalarm.app.data.local.dao.DailyHealthNoteDao
 import com.medalarm.app.data.local.dao.DoseLogDao
 import com.medalarm.app.data.local.dao.MedicationDao
 import com.medalarm.app.data.local.dao.RoutineDailyLogDao
 import com.medalarm.app.data.local.dao.ScheduleDao
+import com.medalarm.app.data.local.entity.DailyHealthNoteEntity
 import com.medalarm.app.data.local.entity.DoseLogEntity
 import com.medalarm.app.data.local.entity.MedicationEntity
 import com.medalarm.app.data.local.entity.RoutineDailyLogEntity
@@ -20,9 +22,10 @@ import com.medalarm.app.data.local.entity.ScheduleEntity
         MedicationEntity::class,
         ScheduleEntity::class,
         DoseLogEntity::class,
-        RoutineDailyLogEntity::class
+        RoutineDailyLogEntity::class,
+        DailyHealthNoteEntity::class
     ],
-    version = 5,
+    version = 6,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -31,6 +34,7 @@ abstract class MedAlarmDatabase : RoomDatabase() {
     abstract fun scheduleDao(): ScheduleDao
     abstract fun doseLogDao(): DoseLogDao
     abstract fun routineDailyLogDao(): RoutineDailyLogDao
+    abstract fun dailyHealthNoteDao(): DailyHealthNoteDao
 
     companion object {
         const val DB_NAME = "medalarm.db"
@@ -92,6 +96,32 @@ abstract class MedAlarmDatabase : RoomDatabase() {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE medications ADD COLUMN soundKey TEXT")
                 db.execSQL("ALTER TABLE medications ADD COLUMN pausedUntil TEXT")
+            }
+        }
+
+        /**
+         * v6: PRN (as-needed) meds + min interval, temporary dosage overrides,
+         * medication spacing guard, per-dose notes, and daily health notes table.
+         */
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE medications ADD COLUMN isAsNeeded INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE medications ADD COLUMN minIntervalHours INTEGER")
+                db.execSQL("ALTER TABLE medications ADD COLUMN tempDosageAmount REAL")
+                db.execSQL("ALTER TABLE medications ADD COLUMN tempDosageUntil TEXT")
+                db.execSQL("ALTER TABLE medications ADD COLUMN spacingMedicationId INTEGER")
+                db.execSQL("ALTER TABLE medications ADD COLUMN spacingHours INTEGER")
+                db.execSQL("ALTER TABLE dose_logs ADD COLUMN note TEXT")
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `daily_health_notes` (
+                        `date` TEXT NOT NULL,
+                        `content` TEXT NOT NULL,
+                        `updatedAt` INTEGER NOT NULL,
+                        PRIMARY KEY(`date`)
+                    )
+                    """.trimIndent()
+                )
             }
         }
     }

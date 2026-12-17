@@ -493,4 +493,58 @@
     <string name="med_resume_now">Resume</string>
     <string name="home_paused_banner_item">%1$s · Paused through %2$s</string>
     <string name="home_paused_snackbar">%1$s paused for %2$d days</string>
+
+    <!-- PRN (as-needed) medications -->
+    <string name="prn_section_title">As-needed (PRN)</string>
+    <string name="prn_form_toggle">Take only as needed (no fixed alarms)</string>
+    <string name="prn_form_hint">Ideal for pain relievers, antacids, or allergy meds. Log doses anytime with one tap.</string>
+    <string name="prn_min_interval_label">Minimum gap between doses (optional)</string>
+    <string name="prn_min_interval_none">None</string>
+    <string name="prn_min_interval_hours">%1$d h</string>
+    <string name="prn_last_taken">Last taken: %1$s ago</string>
+    <string name="prn_not_taken_recently">Not taken recently</string>
+    <string name="prn_wait_warning">Wait %1$s more (min %2$d h)</string>
+    <string name="prn_log_btn">Log dose</string>
+    <string name="prn_logged_snackbar">%1$s dose logged</string>
+    <string name="prn_confirm_early_title">Too soon since last dose</string>
+    <string name="prn_confirm_early_body">You took %1$s recently. Recommended to wait %2$s more (min %3$d h). Log anyway?</string>
+    <string name="prn_confirm_anyway">Log anyway</string>
+
+    <!-- One-off dose time reschedule -->
+    <string name="dose_action_reschedule">Change time for today</string>
+    <string name="dose_rescheduled_snackbar">%1$s moved to %2$s for today</string>
+
+    <!-- Temporary dosage override -->
+    <string name="temp_dosage_btn">Temporary dose (X days)</string>
+    <string name="temp_dosage_dialog_title">Temporary dosage</string>
+    <string name="temp_dosage_dialog_body">Temporarily change the dose for %1$s. It will automatically revert to %2$s afterwards.</string>
+    <string name="temp_dosage_amount_label">Temporary amount</string>
+    <string name="temp_dosage_preview">%1$s for %2$d days (through %3$s) · Reverts to %4$s on %5$s</string>
+    <string name="temp_dosage_active_badge">Temporary dose: %1$s through %2$s</string>
+    <string name="temp_dosage_revert_btn">Revert to normal</string>
+
+    <!-- Stock runout estimate -->
+    <string name="stock_days_left">~%1$d days left (%2$s)</string>
+    <string name="stock_out_today">Runs out today</string>
+
+    <!-- Medication spacing guard -->
+    <string name="spacing_section_title">Minimum gap from another medication</string>
+    <string name="spacing_section_hint">Warn if you take this too soon after another medication (e.g. thyroid &amp; iron).</string>
+    <string name="spacing_none">None</string>
+    <string name="spacing_hours_label">Minimum gap</string>
+    <string name="spacing_conflict_title">Medication spacing warning</string>
+    <string name="spacing_conflict_body">%1$s was taken %2$s ago. It is recommended to wait %3$s more (min %4$d h) before taking %5$s.</string>
+    <string name="spacing_conflict_take_anyway">Take anyway</string>
+    <string name="spacing_conflict_wait">Wait</string>
+
+    <!-- Dose & daily health notes -->
+    <string name="dose_note_hint">Add a short note (side effect, meal…)</string>
+    <string name="dose_note_save">Save note</string>
+    <string name="daily_note_add">Add today\'s health note (BP, glucose, symptom…)</string>
+    <string name="daily_note_title">Health note — %1$s</string>
+    <string name="daily_note_placeholder">e.g. Fasting glucose 108, BP 12/8, mild headache…</string>
+    <string name="daily_note_chip_bp">BP: </string>
+    <string name="daily_note_chip_glucose">Glucose: </string>
+    <string name="daily_note_chip_symptom">Symptom: </string>
+    <string name="pdf_notes_section">Health &amp; Dose Notes</string>
 </resources>

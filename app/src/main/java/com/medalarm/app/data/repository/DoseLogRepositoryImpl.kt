@@ -85,4 +85,15 @@ internal class DoseLogRepositoryImpl(
     override suspend fun deleteByIds(ids: List<Long>) {
         if (ids.isNotEmpty()) dao.deleteByIds(ids)
     }
+
+    override suspend fun reschedule(id: Long, newScheduledAt: Instant) {
+        dao.reschedule(id, newScheduledAt.toEpochMilli())
+    }
+
+    override suspend fun updateNote(id: Long, note: String?) {
+        dao.updateNote(id, note?.trim()?.takeIf { it.isNotEmpty() })
+    }
+
+    override suspend fun findTakenSince(since: Instant): List<DoseLog> =
+        dao.findTakenSince(since.toEpochMilli()).map { it.toDomain() }
 }

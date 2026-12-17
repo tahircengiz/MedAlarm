@@ -28,6 +28,12 @@ data class MedicationEntity(
     val dailyGoalUnit: String? = null,
     val soundKey: String? = null,
     val pausedUntil: LocalDate? = null,
+    val isAsNeeded: Boolean = false,
+    val minIntervalHours: Int? = null,
+    val tempDosageAmount: Float? = null,
+    val tempDosageUntil: LocalDate? = null,
+    val spacingMedicationId: Long? = null,
+    val spacingHours: Int? = null,
     val createdAt: Instant,
     val updatedAt: Instant
 )

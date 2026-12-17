@@ -21,6 +21,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.DayOfWeek
@@ -85,6 +86,14 @@ data class MedicationFormState(
     val dailyGoalUnit: String = "",
     /** Optional notification sound override (NotificationChannels.SOUND_*). Null = automatic. */
     val soundKey: String? = null,
+    /** PRN ("as-needed") medication: no fixed alarm schedule, logged on demand. */
+    val isAsNeeded: Boolean = false,
+    val minIntervalHours: Int? = null,
+    /** Optional cross-medication spacing rule. */
+    val spacingMedicationId: Long? = null,
+    val spacingHours: Int? = null,
+    /** Other active medications available as spacing targets. */
+    val otherMedications: List<Medication> = emptyList(),
     val notes: String = "",
     val isLoading: Boolean = false,
     val isSaving: Boolean = false,
@@ -95,7 +104,8 @@ data class MedicationFormState(
     val dosageError: Boolean get() = !isRoutine && (dosageRaw.toFloatOrNull()?.let { it <= 0f } ?: true)
     val dailyGoalError: Boolean
         get() = isRoutine && trackDailyGoal && (dailyGoalTargetRaw.toIntOrNull()?.let { it <= 0 } ?: true)
-    val schedulesError: Boolean get() = schedules.isEmpty() || schedules.any { !it.isValid }
+    val schedulesError: Boolean
+        get() = !isAsNeeded && (schedules.isEmpty() || schedules.any { !it.isValid })
 
     val canSave: Boolean
         get() = !nameError && !dosageError && !dailyGoalError && !schedulesError && !isSaving
@@ -139,6 +149,8 @@ class MedicationFormViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             val defaults = settingsRepository.get()
+            val allActiveMeds = medicationRepository.observeActive().first()
+                .filter { it.isMedication && it.id != editingId }
             if (editingId == null) {
                 val isRoutine = itemKindArg == ItemKind.ROUTINE
                 val template = if (isRoutine) RoutineCatalog.templateFor(templateKeyArg) else null
@@ -147,6 +159,7 @@ class MedicationFormViewModel @Inject constructor(
                         isLoading = false,
                         itemKind = itemKindArg,
                         isOneTime = !isRoutine && oneTimeArg,
+                        otherMedications = allActiveMeds,
                         iconKey = when {
                             template != null -> template.iconKey
                             isRoutine -> RoutineCatalog.ICON_WELLNESS
@@ -205,6 +218,11 @@ class MedicationFormViewModel @Inject constructor(
                         dailyGoalTargetRaw = med.dailyGoalTarget?.toString() ?: "8",
                         dailyGoalUnit = med.dailyGoalUnit.orEmpty(),
                         soundKey = med.soundKey,
+                        isAsNeeded = !med.isRoutine && med.isAsNeeded,
+                        minIntervalHours = med.minIntervalHours,
+                        spacingMedicationId = med.spacingMedicationId,
+                        spacingHours = med.spacingHours,
+                        otherMedications = allActiveMeds,
                         notes = med.notes.orEmpty(),
                         // A saved medication whose window is a single day is a one-time med.
                         isOneTime = !med.isRoutine && med.endDate != null && med.endDate == med.startDate,
@@ -388,9 +406,15 @@ class MedicationFormViewModel @Inject constructor(
                 val now = Instant.now()
                 if (editingId == null) {
                     val medication = current.toNewMedication(now)
-                    val schedules = current.schedules.map { it.toSchedule(medicationId = 0) }
+                    val schedules = if (current.isAsNeeded) {
+                        listOf(Schedule(medicationId = 0, type = ScheduleType.DAILY_TIMES, times = emptyList()))
+                    } else {
+                        current.schedules.map { it.toSchedule(medicationId = 0) }
+                    }
                     val medId = medicationRepository.add(medication, schedules)
-                    generateUpcomingDosesUseCase(medId)
+                    if (!current.isAsNeeded) {
+                        generateUpcomingDosesUseCase(medId)
+                    }
                 } else {
                     val existing = medicationRepository.get(editingId) ?: error("Medication missing")
                     medicationRepository.update(
@@ -404,16 +428,35 @@ class MedicationFormViewModel @Inject constructor(
                             photoPath = if (current.isRoutine) null else current.photoPath,
                             notes = current.notes.takeIf { it.isNotBlank() },
                             startDate = current.startDate,
-                            endDate = if (current.isRoutine) null else current.endDate,
+                            endDate = if (current.isRoutine || current.isAsNeeded) null else current.endDate,
                             stockAmount = if (!current.isRoutine && current.trackStock) current.stockAmountRaw.toFloatOrNull() else null,
                             stockThreshold = if (!current.isRoutine && current.trackStock) current.stockThresholdRaw.toFloatOrNull() else null,
                             dailyGoalTarget = if (current.isRoutine && current.trackDailyGoal) current.dailyGoalTargetRaw.toIntOrNull() else null,
                             dailyGoalUnit = if (current.isRoutine && current.trackDailyGoal) current.dailyGoalUnit.trim().takeIf { it.isNotEmpty() } else null,
                             soundKey = current.soundKey,
+                            isAsNeeded = !current.isRoutine && current.isAsNeeded,
+                            minIntervalHours = if (!current.isRoutine && current.isAsNeeded) current.minIntervalHours else null,
+                            spacingMedicationId = if (!current.isRoutine) current.spacingMedicationId else null,
+                            spacingHours = if (!current.isRoutine && current.spacingMedicationId != null) (current.spacingHours ?: 2) else null,
                             updatedAt = now
                         )
                     )
-                    syncSchedules(editingId, current.schedules)
+                    if (current.isAsNeeded) {
+                        // Keep a single placeholder schedule row so DoseLogs can reference it via FK.
+                        val existingSchedules = medicationRepository.getSchedules(editingId)
+                        if (existingSchedules.isEmpty()) {
+                            medicationRepository.addSchedule(
+                                Schedule(medicationId = editingId, type = ScheduleType.DAILY_TIMES, times = emptyList())
+                            )
+                        } else {
+                            medicationRepository.updateSchedule(
+                                existingSchedules.first().copy(type = ScheduleType.DAILY_TIMES, times = emptyList())
+                            )
+                            existingSchedules.drop(1).forEach { medicationRepository.deleteSchedule(it.id) }
+                        }
+                    } else {
+                        syncSchedules(editingId, current.schedules)
+                    }
 
                     // Rebuild the 14-day window from the new rule set; resetFuture clears
                     // stale future PENDING (removed/edited blocks) and cancels their alarms.
@@ -456,6 +499,10 @@ class MedicationFormViewModel @Inject constructor(
         dailyGoalTarget = if (isRoutine && trackDailyGoal) dailyGoalTargetRaw.toIntOrNull() else null,
         dailyGoalUnit = if (isRoutine && trackDailyGoal) dailyGoalUnit.trim().takeIf { it.isNotEmpty() } else null,
         soundKey = soundKey,
+        isAsNeeded = !isRoutine && isAsNeeded,
+        minIntervalHours = if (!isRoutine && isAsNeeded) minIntervalHours else null,
+        spacingMedicationId = if (!isRoutine) spacingMedicationId else null,
+        spacingHours = if (!isRoutine && spacingMedicationId != null) (spacingHours ?: 2) else null,
         createdAt = now,
         updatedAt = now
     )

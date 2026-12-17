@@ -23,6 +23,7 @@ data class BackupFile(
     val schedules: List<ScheduleDto>,
     val doseLogs: List<DoseLogDto>,
     val routineDailyLogs: List<RoutineDailyLogDto> = emptyList(),
+    val dailyHealthNotes: List<DailyHealthNoteDto> = emptyList(),
     val settings: SettingsDto
 ) {
     companion object {
@@ -53,6 +54,12 @@ data class MedicationDto(
     val dailyGoalUnit: String? = null,
     val soundKey: String? = null,
     val pausedUntil: String? = null,
+    val isAsNeeded: Boolean = false,
+    val minIntervalHours: Int? = null,
+    val tempDosageAmount: Float? = null,
+    val tempDosageUntil: String? = null,
+    val spacingMedicationId: Long? = null,
+    val spacingHours: Int? = null,
     val createdAt: String,
     val updatedAt: String
 )
@@ -62,6 +69,13 @@ data class RoutineDailyLogDto(
     val medicationId: Long,
     val date: String,
     val extraCount: Int,
+    val updatedAt: String
+)
+
+@Serializable
+data class DailyHealthNoteDto(
+    val date: String,
+    val content: String,
     val updatedAt: String
 )
 
@@ -89,7 +103,8 @@ data class DoseLogDto(
     val snoozeCount: Int = 0,
     val snoozeUntil: String? = null,
     val dosageAmountSnapshot: Float,
-    val unitSnapshot: MedicationUnit
+    val unitSnapshot: MedicationUnit,
+    val note: String? = null
 )
 
 @Serializable

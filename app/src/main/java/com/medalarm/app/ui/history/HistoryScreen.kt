@@ -498,6 +498,14 @@ private fun DoseRow(dose: DoseLog, medication: Medication) {
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                if (!dose.note.isNullOrBlank()) {
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = dose.note,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
             }
             StatusPill(dose.status, isRoutine = medication.isRoutine)
         }

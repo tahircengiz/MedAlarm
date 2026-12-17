@@ -238,5 +238,8 @@ private class FakeDoseLogRepository : DoseLogRepository {
     override suspend fun markOverdueAsMissed(threshold: Instant) = nyi()
     override suspend fun getAll() = nyi()
     override suspend fun deleteByIds(ids: List<Long>) = nyi()
+    override suspend fun reschedule(id: Long, newScheduledAt: Instant) = nyi()
+    override suspend fun updateNote(id: Long, note: String?) = nyi()
+    override suspend fun findTakenSince(since: Instant) = nyi()
     private fun nyi(): Nothing = throw NotImplementedError("not used in test")
 }
