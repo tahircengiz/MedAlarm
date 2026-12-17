@@ -40,3 +40,15 @@ fun Medication.dosageText(): String {
     else dosageAmount.toString()
     return "$amount ${unit.localizedLabel()}"
 }
+
+/**
+ * Primary subtitle line for cards & headers: dosage for medications, optional
+ * goal/note (or a quiet default label) for daily routines.
+ */
+@Composable
+fun Medication.subtitleText(): String =
+    if (isRoutine) {
+        notes?.takeIf { it.isNotBlank() } ?: stringResource(R.string.routine_subtitle_default)
+    } else {
+        dosageText()
+    }

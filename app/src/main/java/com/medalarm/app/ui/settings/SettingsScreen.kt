@@ -14,10 +14,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import android.content.Intent
+import android.media.MediaPlayer
 import android.provider.Settings as AndroidSettings
+import androidx.annotation.RawRes
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.outlined.Backup
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Code
@@ -31,19 +34,34 @@ import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberTimePickerState
+import androidx.compose.ui.window.Dialog
+import androidx.compose.foundation.shape.RoundedCornerShape
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -56,6 +74,7 @@ import com.medalarm.app.domain.model.SwipeAction
 import com.medalarm.app.domain.model.ThemeMode
 import com.medalarm.app.domain.model.UserSettings
 import com.medalarm.app.notification.NotificationChannels
+import com.medalarm.app.ui.common.AuraCard
 
 @Composable
 fun SettingsScreen(
@@ -68,12 +87,16 @@ fun SettingsScreen(
     val settings by viewModel.settings.collectAsState()
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.settings_title)) },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background
+                ),
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.Outlined.ArrowBack, contentDescription = null)
+                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = null)
                     }
                 }
             )
@@ -84,24 +107,24 @@ fun SettingsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding),
-            contentPadding = PaddingValues(vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            item { AppearanceSection(s, viewModel) }
-            item { HorizontalDivider() }
-            item { EaseOfUseSection(s, viewModel) }
-            item { HorizontalDivider() }
-            item { RemindersSection(s, viewModel) }
-            item { HorizontalDivider() }
+            item { AuraCard { Column(Modifier.padding(vertical = 10.dp)) { AppearanceSection(s, viewModel) } } }
+            item { AuraCard { Column(Modifier.padding(vertical = 10.dp)) { EaseOfUseSection(s, viewModel) } } }
+            item { AuraCard { Column(Modifier.padding(vertical = 10.dp)) { RemindersSection(s, viewModel) } } }
             item {
-                SystemSection(
-                    onOpenSystemStatus = onOpenSystemStatus,
-                    onOpenBackup = onOpenBackup,
-                    onOpenMedications = onOpenMedications
-                )
+                AuraCard {
+                    Column(Modifier.padding(vertical = 10.dp)) {
+                        SystemSection(
+                            onOpenSystemStatus = onOpenSystemStatus,
+                            onOpenBackup = onOpenBackup,
+                            onOpenMedications = onOpenMedications
+                        )
+                    }
+                }
             }
-            item { HorizontalDivider() }
-            item { AboutSection() }
+            item { AuraCard { Column(Modifier.padding(vertical = 10.dp)) { AboutSection() } } }
         }
     }
 }
@@ -227,6 +250,37 @@ private fun swipeActionOptions(): List<Pair<SwipeAction, String>> = listOf(
 @Composable
 private fun RemindersSection(s: UserSettings, vm: SettingsViewModel) {
     val ctx = LocalContext.current
+    var activePlayer by remember { mutableStateOf<MediaPlayer?>(null) }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            runCatching { activePlayer?.release() }
+            activePlayer = null
+        }
+    }
+
+    fun previewRawSound(@RawRes rawResId: Int) {
+        runCatching { activePlayer?.release() }
+        activePlayer = runCatching {
+            MediaPlayer.create(ctx, rawResId)?.apply {
+                setOnCompletionListener { mp ->
+                    runCatching { mp.release() }
+                    if (activePlayer === mp) activePlayer = null
+                }
+                start()
+            }
+        }.getOrNull()
+    }
+
+    fun openChannelSettings(channelId: String) {
+        val intent = Intent(AndroidSettings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).apply {
+            putExtra(AndroidSettings.EXTRA_APP_PACKAGE, ctx.packageName)
+            putExtra(AndroidSettings.EXTRA_CHANNEL_ID, channelId)
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK
+        }
+        runCatching { ctx.startActivity(intent) }
+    }
+
     Column {
         SectionHeader(stringResource(R.string.settings_section_reminders), Icons.Outlined.NotificationsActive)
 
@@ -243,19 +297,155 @@ private fun RemindersSection(s: UserSettings, vm: SettingsViewModel) {
 
         // Notification sound — Android 8+ only allows changing channel sound via
         // system settings UI (channel sound is immutable after creation).
-        // Deep-link straight there.
-        NavigationRow(
+        // Each custom channel also has a quick inline preview button.
+        SoundChannelRow(
             label = stringResource(R.string.settings_notification_sound),
-            onClick = {
-                val intent = Intent(AndroidSettings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).apply {
-                    putExtra(AndroidSettings.EXTRA_APP_PACKAGE, ctx.packageName)
-                    putExtra(AndroidSettings.EXTRA_CHANNEL_ID, NotificationChannels.ID_MEDICATION_ALARM)
-                    flags = Intent.FLAG_ACTIVITY_NEW_TASK
-                }
-                runCatching { ctx.startActivity(intent) }
-            }
+            onPreview = { previewRawSound(R.raw.sound_medication_pill) },
+            onOpenSettings = { openChannelSettings(NotificationChannels.ID_MEDICATION_ALARM) }
+        )
+        SoundChannelRow(
+            label = stringResource(R.string.settings_water_notification_sound),
+            onPreview = { previewRawSound(R.raw.sound_routine_water) },
+            onOpenSettings = { openChannelSettings(NotificationChannels.ID_ROUTINE_WATER) }
+        )
+        SoundChannelRow(
+            label = stringResource(R.string.settings_exercise_notification_sound),
+            onPreview = { previewRawSound(R.raw.sound_routine_exercise) },
+            onOpenSettings = { openChannelSettings(NotificationChannels.ID_ROUTINE_EXERCISE) }
+        )
+        NavigationRow(
+            label = stringResource(R.string.settings_routine_notification_sound),
+            onClick = { openChannelSettings(NotificationChannels.ID_ROUTINE_REMINDER) }
         )
 
+        Spacer(Modifier.height(12.dp))
+        HorizontalDivider(
+            modifier = Modifier.padding(horizontal = 24.dp),
+            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.16f)
+        )
+        Spacer(Modifier.height(8.dp))
+
+        // Quiet hours for routines (critical medications ALWAYS ring normally)
+        var pickQuietStart by remember { mutableStateOf(false) }
+        var pickQuietEnd by remember { mutableStateOf(false) }
+        SwitchRow(
+            label = stringResource(R.string.settings_quiet_hours_title),
+            checked = s.quietHoursEnabled,
+            onChange = vm::setQuietHoursEnabled
+        )
+        Text(
+            stringResource(R.string.settings_quiet_hours_hint),
+            modifier = Modifier.padding(horizontal = 24.dp),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        if (s.quietHoursEnabled) {
+            Spacer(Modifier.height(8.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                OutlinedButton(
+                    onClick = { pickQuietStart = true },
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("${stringResource(R.string.settings_quiet_hours_start)}: ${formatMinuteOfDay(s.quietHoursStartMinute)}")
+                }
+                OutlinedButton(
+                    onClick = { pickQuietEnd = true },
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("${stringResource(R.string.settings_quiet_hours_end)}: ${formatMinuteOfDay(s.quietHoursEndMinute)}")
+                }
+            }
+        }
+        if (pickQuietStart) {
+            SettingsTimePickerDialog(
+                initialMinuteOfDay = s.quietHoursStartMinute,
+                onDismiss = { pickQuietStart = false },
+                onPick = { picked ->
+                    vm.setQuietHoursRange(picked, s.quietHoursEndMinute)
+                    pickQuietStart = false
+                }
+            )
+        }
+        if (pickQuietEnd) {
+            SettingsTimePickerDialog(
+                initialMinuteOfDay = s.quietHoursEndMinute,
+                onDismiss = { pickQuietEnd = false },
+                onPick = { picked ->
+                    vm.setQuietHoursRange(s.quietHoursStartMinute, picked)
+                    pickQuietEnd = false
+                }
+            )
+        }
+
+        Spacer(Modifier.height(12.dp))
+        HorizontalDivider(
+            modifier = Modifier.padding(horizontal = 24.dp),
+            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.16f)
+        )
+        Spacer(Modifier.height(8.dp))
+
+        // Vacation mode: pauses routine notifications while keeping medications active
+        val today = LocalDate.now()
+        val vacationActive = s.isVacationActiveOn(today)
+        SwitchRow(
+            label = stringResource(R.string.settings_vacation_title),
+            checked = vacationActive,
+            onChange = { enabled -> vm.setVacationMode(enabled, untilEpochDay = null) }
+        )
+        Text(
+            stringResource(R.string.settings_vacation_hint),
+            modifier = Modifier.padding(horizontal = 24.dp),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        if (vacationActive) {
+            Spacer(Modifier.height(8.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                FilterChip(
+                    selected = s.vacationUntilEpochDay == null,
+                    onClick = { vm.setVacationMode(true, null) },
+                    label = { Text(stringResource(R.string.settings_vacation_indefinite)) }
+                )
+                val threeDays = today.plusDays(2).toEpochDay()
+                FilterChip(
+                    selected = s.vacationUntilEpochDay == threeDays,
+                    onClick = { vm.setVacationMode(true, threeDays) },
+                    label = { Text(stringResource(R.string.settings_vacation_3_days)) }
+                )
+                val sevenDays = today.plusDays(6).toEpochDay()
+                FilterChip(
+                    selected = s.vacationUntilEpochDay == sevenDays,
+                    onClick = { vm.setVacationMode(true, sevenDays) },
+                    label = { Text(stringResource(R.string.settings_vacation_7_days)) }
+                )
+            }
+            s.vacationUntilEpochDay?.let { epochDay ->
+                val formatted = LocalDate.ofEpochDay(epochDay)
+                    .format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
+                Text(
+                    stringResource(R.string.settings_vacation_until, formatted),
+                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+        }
+
+        Spacer(Modifier.height(12.dp))
+        HorizontalDivider(
+            modifier = Modifier.padding(horizontal = 24.dp),
+            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.16f)
+        )
         Spacer(Modifier.height(8.dp))
         Text(
             stringResource(R.string.settings_snooze_minutes),
@@ -453,6 +643,42 @@ private fun SliderRow(
 }
 
 @Composable
+private fun SoundChannelRow(
+    label: String,
+    onPreview: () -> Unit,
+    onOpenSettings: () -> Unit
+) {
+    Surface(
+        onClick = onOpenSettings,
+        color = MaterialTheme.colorScheme.surface,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 24.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+            IconButton(onClick = onPreview) {
+                Icon(
+                    Icons.AutoMirrored.Outlined.VolumeUp,
+                    contentDescription = stringResource(R.string.settings_preview_sound),
+                    tint = MaterialTheme.colorScheme.primary
+                )
+            }
+            Icon(
+                Icons.Outlined.ChevronRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp)
+            )
+            Spacer(Modifier.width(12.dp))
+        }
+    }
+}
+
+@Composable
 private fun NavigationRow(
     label: String,
     leadingIcon: ImageVector? = null,
@@ -512,3 +738,46 @@ private fun LinkRow(label: String, value: String, onClick: () -> Unit) {
 
 /** GitHub handle used for the About → Developer / Source links. */
 private const val GITHUB_USER = "tahircengiz"
+
+private fun formatMinuteOfDay(minuteOfDay: Int): String {
+    val clamped = minuteOfDay.coerceIn(0, 23 * 60 + 59)
+    val h = clamped / 60
+    val m = clamped % 60
+    return "%02d:%02d".format(h, m)
+}
+
+@Composable
+private fun SettingsTimePickerDialog(
+    initialMinuteOfDay: Int,
+    onDismiss: () -> Unit,
+    onPick: (Int) -> Unit
+) {
+    val pickerState = rememberTimePickerState(
+        initialHour = (initialMinuteOfDay / 60).coerceIn(0, 23),
+        initialMinute = (initialMinuteOfDay % 60).coerceIn(0, 59),
+        is24Hour = true
+    )
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            shape = RoundedCornerShape(24.dp),
+            color = MaterialTheme.colorScheme.surface
+        ) {
+            Column(
+                modifier = Modifier.padding(20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                TimePicker(state = pickerState)
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+                    TextButton(onClick = { onPick(pickerState.hour * 60 + pickerState.minute) }) {
+                        Text(stringResource(R.string.save))
+                    }
+                }
+            }
+        }
+    }
+}

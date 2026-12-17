@@ -1,6 +1,7 @@
 package com.medalarm.app.data.backup
 
 import com.medalarm.app.domain.model.DoseStatus
+import com.medalarm.app.domain.model.ItemKind
 import com.medalarm.app.domain.model.MealRelation
 import com.medalarm.app.domain.model.MedicationUnit
 import com.medalarm.app.domain.model.ScheduleType
@@ -21,6 +22,8 @@ data class BackupFile(
     val medications: List<MedicationDto>,
     val schedules: List<ScheduleDto>,
     val doseLogs: List<DoseLogDto>,
+    val routineDailyLogs: List<RoutineDailyLogDto> = emptyList(),
+    val dailyHealthNotes: List<DailyHealthNoteDto> = emptyList(),
     val settings: SettingsDto
 ) {
     companion object {
@@ -32,6 +35,7 @@ data class BackupFile(
 data class MedicationDto(
     val id: Long,
     val name: String,
+    val itemKind: ItemKind = ItemKind.MEDICATION,
     val unit: MedicationUnit,
     val dosageAmount: Float,
     val notes: String? = null,
@@ -46,7 +50,32 @@ data class MedicationDto(
     val stockThreshold: Float? = null,
     val lowStockNotified: Boolean = false,
     val isActive: Boolean = true,
+    val dailyGoalTarget: Int? = null,
+    val dailyGoalUnit: String? = null,
+    val soundKey: String? = null,
+    val pausedUntil: String? = null,
+    val isAsNeeded: Boolean = false,
+    val minIntervalHours: Int? = null,
+    val tempDosageAmount: Float? = null,
+    val tempDosageUntil: String? = null,
+    val spacingMedicationId: Long? = null,
+    val spacingHours: Int? = null,
     val createdAt: String,
+    val updatedAt: String
+)
+
+@Serializable
+data class RoutineDailyLogDto(
+    val medicationId: Long,
+    val date: String,
+    val extraCount: Int,
+    val updatedAt: String
+)
+
+@Serializable
+data class DailyHealthNoteDto(
+    val date: String,
+    val content: String,
     val updatedAt: String
 )
 
@@ -58,6 +87,7 @@ data class ScheduleDto(
     val times: List<String> = emptyList(),
     val intervalHours: Int? = null,
     val intervalStartTime: String? = null,
+    val intervalEndTime: String? = null,
     val daysOfWeekBitmask: Int = 0,
     val mealRelation: MealRelation = MealRelation.NONE
 )
@@ -73,7 +103,8 @@ data class DoseLogDto(
     val snoozeCount: Int = 0,
     val snoozeUntil: String? = null,
     val dosageAmountSnapshot: Float,
-    val unitSnapshot: MedicationUnit
+    val unitSnapshot: MedicationUnit,
+    val note: String? = null
 )
 
 @Serializable
@@ -89,5 +120,10 @@ data class SettingsDto(
     val defaultLowStockThreshold: Float = 5f,
     val swipeRightAction: String = "TAKEN",
     val swipeLeftAction: String = "SNOOZE",
-    val largeTextMode: Boolean = false
+    val largeTextMode: Boolean = false,
+    val quietHoursEnabled: Boolean = false,
+    val quietHoursStartMinute: Int = 23 * 60,
+    val quietHoursEndMinute: Int = 7 * 60,
+    val vacationModeEnabled: Boolean = false,
+    val vacationUntilEpochDay: Long? = null
 )

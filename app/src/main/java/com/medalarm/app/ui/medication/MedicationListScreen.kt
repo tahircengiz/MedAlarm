@@ -2,7 +2,11 @@
 
 package com.medalarm.app.ui.medication
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,8 +23,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.ArrowBack
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -29,6 +33,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -44,37 +49,65 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.medalarm.app.R
 import com.medalarm.app.domain.model.Medication
-import com.medalarm.app.ui.common.dosageText
+import com.medalarm.app.ui.common.ItemFilterRow
+import com.medalarm.app.ui.common.RoutineCatalog
 import com.medalarm.app.ui.common.rememberMedicationPhoto
 import com.medalarm.app.ui.common.resolveMedicationColor
+import com.medalarm.app.ui.common.subtitleText
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 
 @Composable
 fun MedicationListScreen(
     onBack: () -> Unit,
     onOpenMedication: (Long) -> Unit,
     onAddMedication: (oneTime: Boolean) -> Unit,
+    onAddRoutine: (templateKey: String?) -> Unit,
     viewModel: MedicationListViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsState()
     var showAddTypeChooser by remember { mutableStateOf(false) }
+    var showRoutineTemplates by remember { mutableStateOf(false) }
 
     if (showAddTypeChooser) {
         AddMedicationTypeDialog(
             onDismiss = { showAddTypeChooser = false },
-            onPick = { oneTime ->
+            onPickRegular = {
                 showAddTypeChooser = false
-                onAddMedication(oneTime)
+                onAddMedication(false)
+            },
+            onPickOneTime = {
+                showAddTypeChooser = false
+                onAddMedication(true)
+            },
+            onPickRoutine = {
+                showAddTypeChooser = false
+                showRoutineTemplates = true
+            }
+        )
+    }
+
+    if (showRoutineTemplates) {
+        RoutineTemplateDialog(
+            onDismiss = { showRoutineTemplates = false },
+            onPickTemplate = { templateKey ->
+                showRoutineTemplates = false
+                onAddRoutine(templateKey)
             }
         )
     }
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.med_list_title)) },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background
+                ),
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.Outlined.ArrowBack, contentDescription = null)
+                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = null)
                     }
                 }
             )
@@ -85,42 +118,49 @@ fun MedicationListScreen(
             }
         }
     ) { padding ->
-        if (state.active.isEmpty() && state.inactive.isEmpty()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(padding),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    stringResource(R.string.med_list_empty),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        } else {
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(padding),
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                items(state.active, key = { "a-${it.id}" }) { med ->
-                    MedicationRow(med, onClick = { onOpenMedication(med.id) })
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+        ) {
+            ItemFilterRow(
+                selected = state.filter,
+                onSelect = viewModel::setFilter,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+            )
+            if (state.active.isEmpty() && state.inactive.isEmpty()) {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        stringResource(R.string.med_list_empty),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
-                if (state.inactive.isNotEmpty()) {
-                    item {
-                        Spacer(Modifier.height(16.dp))
-                        Text(
-                            stringResource(R.string.med_list_inactive_section),
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(Modifier.height(8.dp))
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(state.active, key = { "a-${it.id}" }) { med ->
+                        MedicationRow(med, onClick = { onOpenMedication(med.id) })
                     }
-                    items(state.inactive, key = { "i-${it.id}" }) { med ->
-                        MedicationRow(med, onClick = { onOpenMedication(med.id) }, muted = true)
+                    if (state.inactive.isNotEmpty()) {
+                        item {
+                            Spacer(Modifier.height(16.dp))
+                            Text(
+                                stringResource(R.string.med_list_inactive_section),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Spacer(Modifier.height(8.dp))
+                        }
+                        items(state.inactive, key = { "i-${it.id}" }) { med ->
+                            MedicationRow(med, onClick = { onOpenMedication(med.id) }, muted = true)
+                        }
                     }
                 }
             }
@@ -131,11 +171,15 @@ fun MedicationListScreen(
 @Composable
 private fun MedicationRow(medication: Medication, onClick: () -> Unit, muted: Boolean = false) {
     val accent = resolveMedicationColor(medication.colorHex)
-    Surface(
+    Card(
         onClick = onClick,
-        shape = MaterialTheme.shapes.medium,
-        color = if (muted) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-                else MaterialTheme.colorScheme.surfaceVariant,
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = if (muted) MaterialTheme.colorScheme.surface.copy(alpha = 0.65f)
+            else MaterialTheme.colorScheme.surface
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = if (muted) 0.dp else 1.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.12f)),
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
@@ -165,11 +209,20 @@ private fun MedicationRow(medication: Medication, onClick: () -> Unit, muted: Bo
                         contentAlignment = Alignment.Center,
                         modifier = Modifier.size(40.dp)
                     ) {
-                        Text(
-                            text = medication.name.firstOrNull()?.uppercase().orEmpty(),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = androidx.compose.ui.graphics.Color.White
-                        )
+                        if (medication.isRoutine) {
+                            Icon(
+                                RoutineCatalog.iconFor(medication),
+                                contentDescription = null,
+                                tint = androidx.compose.ui.graphics.Color.White,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        } else {
+                            Text(
+                                text = medication.name.firstOrNull()?.uppercase().orEmpty(),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = androidx.compose.ui.graphics.Color.White
+                            )
+                        }
                     }
                 }
             }
@@ -183,10 +236,28 @@ private fun MedicationRow(medication: Medication, onClick: () -> Unit, muted: Bo
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    medication.dosageText(),
+                    medication.subtitleText(),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                val pausedUntil = medication.pausedUntil
+                if (medication.isTemporarilyPausedOn() && pausedUntil != null) {
+                    Spacer(Modifier.height(6.dp))
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = MaterialTheme.colorScheme.secondaryContainer
+                    ) {
+                        Text(
+                            text = stringResource(
+                                R.string.med_paused_until_badge,
+                                pausedUntil.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
+                            ),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                        )
+                    }
+                }
             }
         }
     }

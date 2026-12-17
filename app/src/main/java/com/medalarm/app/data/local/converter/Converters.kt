@@ -2,6 +2,7 @@ package com.medalarm.app.data.local.converter
 
 import androidx.room.TypeConverter
 import com.medalarm.app.domain.model.DoseStatus
+import com.medalarm.app.domain.model.ItemKind
 import com.medalarm.app.domain.model.MealRelation
 import com.medalarm.app.domain.model.MedicationUnit
 import com.medalarm.app.domain.model.ScheduleType
@@ -31,6 +32,10 @@ class Converters {
     fun toStringList(value: String): List<String> =
         if (value.isBlank()) emptyList()
         else Json.decodeFromString(ListSerializer(String.serializer()), value)
+
+    @TypeConverter fun fromItemKind(value: ItemKind): String = value.name
+    @TypeConverter fun toItemKind(value: String): ItemKind =
+        runCatching { ItemKind.valueOf(value) }.getOrDefault(ItemKind.MEDICATION)
 
     @TypeConverter fun fromUnit(value: MedicationUnit): String = value.name
     @TypeConverter fun toUnit(value: String): MedicationUnit = MedicationUnit.valueOf(value)

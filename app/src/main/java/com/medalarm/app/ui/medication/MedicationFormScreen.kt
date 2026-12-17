@@ -7,7 +7,9 @@ package com.medalarm.app.ui.medication
 
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.media.MediaPlayer
 import android.net.Uri
+import androidx.annotation.RawRes
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -28,8 +30,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.PhotoCamera
@@ -51,9 +54,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -74,6 +80,9 @@ import com.canhub.cropper.CropImageContractOptions
 import com.canhub.cropper.CropImageOptions
 import com.canhub.cropper.CropImageView
 import com.medalarm.app.R
+import com.medalarm.app.notification.NotificationChannels
+import com.medalarm.app.ui.common.AuraCard
+import com.medalarm.app.ui.common.RoutineCatalog
 import com.medalarm.app.ui.common.localizedLabel
 import com.medalarm.app.ui.common.rememberMedicationPhoto
 import com.medalarm.app.domain.model.MealRelation
@@ -96,19 +105,34 @@ fun MedicationFormScreen(
     viewModel: MedicationFormViewModel = hiltViewModel()
 ) {
     val state by viewModel.state.collectAsState()
+    val context = LocalContext.current
+    LaunchedEffect(state.pendingTemplateKey) {
+        val template = RoutineCatalog.templateFor(state.pendingTemplateKey) ?: return@LaunchedEffect
+        val title = context.getString(template.titleRes)
+        val note = template.defaultNoteRes?.let { context.getString(it) }
+        val goalUnit = template.defaultDailyGoalUnitRes?.let { context.getString(it) }
+        viewModel.applyTemplateText(title, note, goalUnit)
+    }
+
     val titleRes = when {
+        viewModel.isEditing && state.isRoutine -> R.string.routine_edit_title
         viewModel.isEditing -> R.string.med_edit_title
+        state.isRoutine -> R.string.add_routine_title
         state.isOneTime -> R.string.add_one_time_title
         else -> R.string.add_med_title
     }
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(titleRes)) },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background
+                ),
                 navigationIcon = {
                     IconButton(onClick = onClose) {
-                        Icon(Icons.Outlined.ArrowBack, contentDescription = stringResource(R.string.cancel))
+                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = stringResource(R.string.cancel))
                     }
                 },
                 actions = {
@@ -127,20 +151,36 @@ fun MedicationFormScreen(
                 .fillMaxSize()
                 .padding(padding),
             contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp)
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            item { BasicsSection(state, viewModel) }
-            if (state.isOneTime) {
-                // One-time: just when it's taken + an optional photo. No recurring
-                // schedule, treatment window, or stock tracking.
-                item { WhenOneTimeSection(state, viewModel) }
-                item { PhotoSection(state, viewModel) }
-            } else {
-                item { PhotoSection(state, viewModel) }
-                item { ScheduleSection(state, viewModel) }
-                item { TreatmentWindowSection(state, viewModel) }
-                item { StockSection(state, viewModel) }
-                item { NotesSection(state, viewModel) }
+            item { FormAuraCard { BasicsSection(state, viewModel) } }
+            when {
+                state.isRoutine -> {
+                    item { FormAuraCard { DailyGoalSection(state, viewModel) } }
+                    item { FormAuraCard { ScheduleSection(state, viewModel, showMealRelation = false) } }
+                    item { FormAuraCard { SoundPickerSection(state, viewModel) } }
+                    item { FormAuraCard { NotesSection(state, viewModel) } }
+                }
+                state.isOneTime -> {
+                    // One-time: just when it's taken + an optional photo. No recurring
+                    // schedule, treatment window, or stock tracking.
+                    item { FormAuraCard { WhenOneTimeSection(state, viewModel) } }
+                    item { FormAuraCard { PhotoSection(state, viewModel) } }
+                }
+                else -> {
+                    item { FormAuraCard { PhotoSection(state, viewModel) } }
+                    item { FormAuraCard { AsNeededSection(state, viewModel) } }
+                    if (!state.isAsNeeded) {
+                        item { FormAuraCard { ScheduleSection(state, viewModel, showMealRelation = true) } }
+                        item { FormAuraCard { SoundPickerSection(state, viewModel) } }
+                        item { FormAuraCard { TreatmentWindowSection(state, viewModel) } }
+                    }
+                    if (state.otherMedications.isNotEmpty()) {
+                        item { FormAuraCard { SpacingSection(state, viewModel) } }
+                    }
+                    item { FormAuraCard { StockSection(state, viewModel) } }
+                    item { FormAuraCard { NotesSection(state, viewModel) } }
+                }
             }
             state.saveError?.let { err ->
                 item {
@@ -150,6 +190,15 @@ fun MedicationFormScreen(
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun FormAuraCard(content: @Composable () -> Unit) {
+    AuraCard {
+        Box(modifier = Modifier.padding(16.dp)) {
+            content()
         }
     }
 }
@@ -173,7 +222,14 @@ private fun BasicsSection(state: MedicationFormState, vm: MedicationFormViewMode
             value = state.name,
             onValueChange = { value -> vm.update { it.copy(name = value) } },
             label = { Text(stringResource(R.string.add_med_name)) },
-            placeholder = { Text(stringResource(R.string.add_med_name_hint)) },
+            placeholder = {
+                Text(
+                    stringResource(
+                        if (state.isRoutine) R.string.add_routine_name_hint
+                        else R.string.add_med_name_hint
+                    )
+                )
+            },
             singleLine = true,
             isError = state.name.isNotEmpty() && state.nameError,
             supportingText = {
@@ -184,39 +240,66 @@ private fun BasicsSection(state: MedicationFormState, vm: MedicationFormViewMode
             modifier = Modifier.fillMaxWidth()
         )
 
-        Spacer(Modifier.height(12.dp))
-        OutlinedTextField(
-            value = state.dosageRaw,
-            onValueChange = { v ->
-                vm.update { it.copy(dosageRaw = v.filter { c -> c.isDigit() || c == '.' }) }
-            },
-            label = { Text(stringResource(R.string.add_med_dosage)) },
-            placeholder = { Text(stringResource(R.string.add_med_dosage_hint)) },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-            singleLine = true,
-            isError = state.dosageRaw.isNotEmpty() && state.dosageError,
-            supportingText = {
-                if (state.dosageRaw.isNotEmpty() && state.dosageError) {
-                    Text(stringResource(R.string.add_med_dosage_invalid))
+        if (state.isRoutine) {
+            Spacer(Modifier.height(16.dp))
+            Text(stringResource(R.string.add_routine_icon), style = MaterialTheme.typography.bodyMedium)
+            Spacer(Modifier.height(8.dp))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                RoutineCatalog.iconOptions.forEach { option ->
+                    val selected = (state.iconKey ?: RoutineCatalog.ICON_WELLNESS) == option.key
+                    FilterChip(
+                        selected = selected,
+                        onClick = { vm.update { it.copy(iconKey = option.key) } },
+                        leadingIcon = {
+                            Icon(
+                                option.icon,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        },
+                        label = { Text(stringResource(option.labelRes)) }
+                    )
                 }
-            },
-            modifier = Modifier.fillMaxWidth()
-        )
+            }
+        } else {
+            Spacer(Modifier.height(12.dp))
+            OutlinedTextField(
+                value = state.dosageRaw,
+                onValueChange = { v ->
+                    vm.update { it.copy(dosageRaw = v.filter { c -> c.isDigit() || c == '.' }) }
+                },
+                label = { Text(stringResource(R.string.add_med_dosage)) },
+                placeholder = { Text(stringResource(R.string.add_med_dosage_hint)) },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                singleLine = true,
+                isError = state.dosageRaw.isNotEmpty() && state.dosageError,
+                supportingText = {
+                    if (state.dosageRaw.isNotEmpty() && state.dosageError) {
+                        Text(stringResource(R.string.add_med_dosage_invalid))
+                    }
+                },
+                modifier = Modifier.fillMaxWidth()
+            )
 
-        Spacer(Modifier.height(12.dp))
-        Text(stringResource(R.string.add_med_unit), style = MaterialTheme.typography.bodyMedium)
-        Spacer(Modifier.height(8.dp))
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            MedicationUnit.values().forEach { unit ->
-                FilterChip(
-                    selected = state.unit == unit,
-                    onClick = { vm.update { it.copy(unit = unit) } },
-                    label = { Text(unit.localizedLabel()) }
-                )
+            Spacer(Modifier.height(12.dp))
+            Text(stringResource(R.string.add_med_unit), style = MaterialTheme.typography.bodyMedium)
+            Spacer(Modifier.height(8.dp))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                MedicationUnit.values().forEach { unit ->
+                    FilterChip(
+                        selected = state.unit == unit,
+                        onClick = { vm.update { it.copy(unit = unit) } },
+                        label = { Text(unit.localizedLabel()) }
+                    )
+                }
             }
         }
 
@@ -356,10 +439,32 @@ private fun PhotoSection(state: MedicationFormState, vm: MedicationFormViewModel
     }
 }
 
+private sealed interface TimePickerTarget {
+    val index: Int
+    val initialTime: LocalTime
+
+    data class AddTime(override val index: Int) : TimePickerTarget {
+        override val initialTime: LocalTime = LocalTime.of(8, 0)
+    }
+
+    data class IntervalStart(
+        override val index: Int,
+        override val initialTime: LocalTime
+    ) : TimePickerTarget
+
+    data class IntervalEnd(
+        override val index: Int,
+        override val initialTime: LocalTime
+    ) : TimePickerTarget
+}
+
 @Composable
-private fun ScheduleSection(state: MedicationFormState, vm: MedicationFormViewModel) {
-    // Which schedule block the time picker is currently adding to (null = closed).
-    var timePickerForIndex by remember { mutableStateOf<Int?>(null) }
+private fun ScheduleSection(
+    state: MedicationFormState,
+    vm: MedicationFormViewModel,
+    showMealRelation: Boolean
+) {
+    var pickerTarget by remember { mutableStateOf<TimePickerTarget?>(null) }
 
     Column {
         SectionLabel(stringResource(R.string.add_med_section_schedule))
@@ -370,8 +475,18 @@ private fun ScheduleSection(state: MedicationFormState, vm: MedicationFormViewMo
                 index = index,
                 draft = draft,
                 canRemove = state.schedules.size > 1,
+                showMealRelation = showMealRelation,
                 vm = vm,
-                onAddTime = { timePickerForIndex = index }
+                onAddTime = { pickerTarget = TimePickerTarget.AddTime(index) },
+                onPickIntervalStart = {
+                    pickerTarget = TimePickerTarget.IntervalStart(index, draft.intervalStartTime)
+                },
+                onPickIntervalEnd = {
+                    pickerTarget = TimePickerTarget.IntervalEnd(
+                        index,
+                        draft.intervalEndTime ?: LocalTime.of(21, 0)
+                    )
+                }
             )
             Spacer(Modifier.height(12.dp))
         }
@@ -383,12 +498,18 @@ private fun ScheduleSection(state: MedicationFormState, vm: MedicationFormViewMo
         }
     }
 
-    timePickerForIndex?.let { idx ->
+    pickerTarget?.let { target ->
         TimePickerDialog(
-            onDismiss = { timePickerForIndex = null },
+            initialTime = target.initialTime,
+            confirmLabelRes = if (target is TimePickerTarget.AddTime) R.string.add else R.string.save,
+            onDismiss = { pickerTarget = null },
             onTimeSelected = { t ->
-                vm.addTime(idx, t)
-                timePickerForIndex = null
+                when (target) {
+                    is TimePickerTarget.AddTime -> vm.addTime(target.index, t)
+                    is TimePickerTarget.IntervalStart -> vm.setIntervalStartTime(target.index, t)
+                    is TimePickerTarget.IntervalEnd -> vm.setIntervalEndTime(target.index, t)
+                }
+                pickerTarget = null
             }
         )
     }
@@ -399,8 +520,11 @@ private fun ScheduleBlock(
     index: Int,
     draft: ScheduleDraft,
     canRemove: Boolean,
+    showMealRelation: Boolean,
     vm: MedicationFormViewModel,
-    onAddTime: () -> Unit
+    onAddTime: () -> Unit,
+    onPickIntervalStart: () -> Unit,
+    onPickIntervalEnd: () -> Unit
 ) {
     Surface(
         color = MaterialTheme.colorScheme.surfaceVariant,
@@ -426,8 +550,11 @@ private fun ScheduleBlock(
                 }
             }
 
-            // Type: every day vs specific days of week
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Type: every day vs specific days of week vs every N hours
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
                 FilterChip(
                     selected = draft.type == ScheduleType.DAILY_TIMES,
                     onClick = { vm.setScheduleType(index, ScheduleType.DAILY_TIMES) },
@@ -437,6 +564,11 @@ private fun ScheduleBlock(
                     selected = draft.type == ScheduleType.WEEKLY_DAYS,
                     onClick = { vm.setScheduleType(index, ScheduleType.WEEKLY_DAYS) },
                     label = { Text(stringResource(R.string.add_med_schedule_weekly)) }
+                )
+                FilterChip(
+                    selected = draft.type == ScheduleType.INTERVAL_HOURS,
+                    onClick = { vm.setScheduleType(index, ScheduleType.INTERVAL_HOURS) },
+                    label = { Text(stringResource(R.string.add_med_schedule_interval)) }
                 )
             }
 
@@ -464,56 +596,139 @@ private fun ScheduleBlock(
                 }
             }
 
-            // Times
-            Spacer(Modifier.height(12.dp))
-            Text(stringResource(R.string.add_med_times), style = MaterialTheme.typography.bodyMedium)
-            Spacer(Modifier.height(8.dp))
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                draft.times.forEach { t ->
+            if (draft.type == ScheduleType.INTERVAL_HOURS) {
+                Spacer(Modifier.height(12.dp))
+                Text(stringResource(R.string.add_med_interval_every), style = MaterialTheme.typography.bodyMedium)
+                Spacer(Modifier.height(8.dp))
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    INTERVAL_HOUR_OPTIONS.forEach { hours ->
+                        FilterChip(
+                            selected = draft.intervalHours == hours,
+                            onClick = { vm.setIntervalHours(index, hours) },
+                            label = { Text(stringResource(R.string.add_med_interval_hours_chip, hours)) }
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(12.dp))
+                OutlinedButton(
+                    onClick = onPickIntervalStart,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        "${stringResource(R.string.add_med_interval_start)}: ${draft.intervalStartTime.format(TIME_FMT)}"
+                    )
+                }
+
+                Spacer(Modifier.height(4.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(
+                        checked = draft.intervalEndTime != null,
+                        onCheckedChange = { checked -> vm.setIntervalBounded(index, checked) }
+                    )
+                    Text(
+                        stringResource(R.string.add_med_interval_limit_window),
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
+
+                if (draft.intervalEndTime != null) {
+                    OutlinedButton(
+                        onClick = onPickIntervalEnd,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            "${stringResource(R.string.add_med_interval_end)}: ${draft.intervalEndTime.format(TIME_FMT)}"
+                        )
+                    }
+                }
+
+                if (draft.intervalRangeError) {
+                    Text(
+                        stringResource(R.string.add_med_interval_range_error),
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(top = 6.dp)
+                    )
+                } else {
+                    Spacer(Modifier.height(8.dp))
+                    val preview = draft.previewIntervalTimes()
+                    val previewText = if (preview.isNotEmpty()) {
+                        stringResource(
+                            R.string.add_med_interval_preview_times,
+                            preview.joinToString(" · ") { it.format(TIME_FMT) }
+                        )
+                    } else {
+                        stringResource(
+                            R.string.add_med_interval_preview_24h,
+                            draft.intervalStartTime.format(TIME_FMT),
+                            draft.intervalHours
+                        )
+                    }
+                    Text(
+                        previewText,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            } else {
+                // Times (for DAILY_TIMES and WEEKLY_DAYS)
+                Spacer(Modifier.height(12.dp))
+                Text(stringResource(R.string.add_med_times), style = MaterialTheme.typography.bodyMedium)
+                Spacer(Modifier.height(8.dp))
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    draft.times.forEach { t ->
+                        AssistChip(
+                            onClick = { vm.removeTime(index, t) },
+                            label = { Text(t.format(TIME_FMT)) },
+                            trailingIcon = {
+                                Icon(Icons.Outlined.Close, contentDescription = null, modifier = Modifier.size(16.dp))
+                            }
+                        )
+                    }
                     AssistChip(
-                        onClick = { vm.removeTime(index, t) },
-                        label = { Text(t.format(TIME_FMT)) },
-                        trailingIcon = {
-                            Icon(Icons.Outlined.Close, contentDescription = null, modifier = Modifier.size(16.dp))
+                        onClick = onAddTime,
+                        label = { Text(stringResource(R.string.add_med_add_time)) },
+                        leadingIcon = {
+                            Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                         }
                     )
                 }
-                AssistChip(
-                    onClick = onAddTime,
-                    label = { Text(stringResource(R.string.add_med_add_time)) },
-                    leadingIcon = {
-                        Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                    }
-                )
-            }
-            if (draft.times.isEmpty()) {
-                Text(
-                    stringResource(R.string.add_med_at_least_one_time),
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(top = 4.dp)
-                )
+                if (draft.times.isEmpty()) {
+                    Text(
+                        stringResource(R.string.add_med_at_least_one_time),
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(top = 4.dp)
+                    )
+                }
             }
 
-            // Meal relation
-            Spacer(Modifier.height(12.dp))
-            Text(stringResource(R.string.add_med_meal_relation), style = MaterialTheme.typography.bodyMedium)
-            Spacer(Modifier.height(8.dp))
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                MealRelation.values().forEach { rel ->
-                    FilterChip(
-                        selected = draft.mealRelation == rel,
-                        onClick = { vm.setScheduleMeal(index, rel) },
-                        label = { Text(rel.localizedLabel()) }
-                    )
+            // Meal relation (medications only)
+            if (showMealRelation) {
+                Spacer(Modifier.height(12.dp))
+                Text(stringResource(R.string.add_med_meal_relation), style = MaterialTheme.typography.bodyMedium)
+                Spacer(Modifier.height(8.dp))
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    MealRelation.values().forEach { rel ->
+                        FilterChip(
+                            selected = draft.mealRelation == rel,
+                            onClick = { vm.setScheduleMeal(index, rel) },
+                            label = { Text(rel.localizedLabel()) }
+                        )
+                    }
                 }
             }
         }
@@ -521,8 +736,17 @@ private fun ScheduleBlock(
 }
 
 @Composable
-private fun TimePickerDialog(onDismiss: () -> Unit, onTimeSelected: (LocalTime) -> Unit) {
-    val pickerState = rememberTimePickerState(initialHour = 8, initialMinute = 0, is24Hour = true)
+private fun TimePickerDialog(
+    initialTime: LocalTime = LocalTime.of(8, 0),
+    confirmLabelRes: Int = R.string.add,
+    onDismiss: () -> Unit,
+    onTimeSelected: (LocalTime) -> Unit
+) {
+    val pickerState = rememberTimePickerState(
+        initialHour = initialTime.hour,
+        initialMinute = initialTime.minute,
+        is24Hour = true
+    )
     Dialog(onDismissRequest = onDismiss) {
         Surface(
             shape = MaterialTheme.shapes.large,
@@ -543,7 +767,7 @@ private fun TimePickerDialog(onDismiss: () -> Unit, onTimeSelected: (LocalTime) 
                     TextButton(onClick = {
                         onTimeSelected(LocalTime.of(pickerState.hour, pickerState.minute))
                     }) {
-                        Text(stringResource(R.string.add))
+                        Text(stringResource(confirmLabelRes))
                     }
                 }
             }
@@ -769,14 +993,268 @@ private fun StockSection(state: MedicationFormState, vm: MedicationFormViewModel
 }
 
 @Composable
+private fun DailyGoalSection(state: MedicationFormState, vm: MedicationFormViewModel) {
+    Column {
+        SectionLabel(stringResource(R.string.routine_goal_section))
+        Spacer(Modifier.height(6.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(
+                checked = state.trackDailyGoal,
+                onCheckedChange = { checked -> vm.update { it.copy(trackDailyGoal = checked) } }
+            )
+            Text(
+                stringResource(R.string.routine_goal_enable),
+                style = MaterialTheme.typography.bodyLarge
+            )
+        }
+        Text(
+            stringResource(R.string.routine_goal_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 12.dp)
+        )
+        if (state.trackDailyGoal) {
+            Spacer(Modifier.height(12.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                OutlinedTextField(
+                    value = state.dailyGoalTargetRaw,
+                    onValueChange = { v ->
+                        vm.update { it.copy(dailyGoalTargetRaw = v.filter(Char::isDigit).take(4)) }
+                    },
+                    label = { Text(stringResource(R.string.routine_goal_target_label)) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                    isError = state.dailyGoalError,
+                    supportingText = {
+                        if (state.dailyGoalError) {
+                            Text(stringResource(R.string.routine_goal_target_invalid))
+                        }
+                    },
+                    modifier = Modifier.weight(1f)
+                )
+                OutlinedTextField(
+                    value = state.dailyGoalUnit,
+                    onValueChange = { v -> vm.update { it.copy(dailyGoalUnit = v.take(20)) } },
+                    label = { Text(stringResource(R.string.routine_goal_unit_label)) },
+                    placeholder = { Text(stringResource(R.string.routine_goal_unit_hint)) },
+                    singleLine = true,
+                    modifier = Modifier.weight(1.2f)
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+            val unitPresets = listOf(
+                stringResource(R.string.routine_goal_unit_glass),
+                stringResource(R.string.routine_goal_unit_times),
+                stringResource(R.string.routine_goal_unit_min),
+                stringResource(R.string.routine_goal_unit_ml),
+                stringResource(R.string.routine_goal_unit_steps)
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                unitPresets.forEach { preset ->
+                    FilterChip(
+                        selected = state.dailyGoalUnit.equals(preset, ignoreCase = true),
+                        onClick = { vm.update { it.copy(dailyGoalUnit = preset) } },
+                        label = { Text(preset) }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AsNeededSection(state: MedicationFormState, vm: MedicationFormViewModel) {
+    Column {
+        SectionLabel(stringResource(R.string.prn_section_title))
+        Spacer(Modifier.height(6.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(
+                checked = state.isAsNeeded,
+                onCheckedChange = { checked -> vm.update { it.copy(isAsNeeded = checked) } }
+            )
+            Text(stringResource(R.string.prn_form_toggle), style = MaterialTheme.typography.bodyLarge)
+        }
+        Text(
+            stringResource(R.string.prn_form_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 12.dp)
+        )
+        if (state.isAsNeeded) {
+            Spacer(Modifier.height(12.dp))
+            Text(
+                stringResource(R.string.prn_min_interval_label),
+                style = MaterialTheme.typography.bodyMedium
+            )
+            Spacer(Modifier.height(6.dp))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                FilterChip(
+                    selected = state.minIntervalHours == null,
+                    onClick = { vm.update { it.copy(minIntervalHours = null) } },
+                    label = { Text(stringResource(R.string.prn_min_interval_none)) }
+                )
+                listOf(4, 6, 8, 12).forEach { hours ->
+                    FilterChip(
+                        selected = state.minIntervalHours == hours,
+                        onClick = { vm.update { it.copy(minIntervalHours = hours) } },
+                        label = { Text(stringResource(R.string.prn_min_interval_hours, hours)) }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SpacingSection(state: MedicationFormState, vm: MedicationFormViewModel) {
+    Column {
+        SectionLabel(stringResource(R.string.spacing_section_title))
+        Spacer(Modifier.height(4.dp))
+        Text(
+            stringResource(R.string.spacing_section_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.height(10.dp))
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            FilterChip(
+                selected = state.spacingMedicationId == null,
+                onClick = { vm.update { it.copy(spacingMedicationId = null, spacingHours = null) } },
+                label = { Text(stringResource(R.string.spacing_none)) }
+            )
+            state.otherMedications.forEach { other ->
+                FilterChip(
+                    selected = state.spacingMedicationId == other.id,
+                    onClick = {
+                        vm.update {
+                            it.copy(
+                                spacingMedicationId = other.id,
+                                spacingHours = it.spacingHours ?: 2
+                            )
+                        }
+                    },
+                    label = { Text(other.name) }
+                )
+            }
+        }
+        if (state.spacingMedicationId != null) {
+            Spacer(Modifier.height(10.dp))
+            Text(stringResource(R.string.spacing_hours_label), style = MaterialTheme.typography.bodyMedium)
+            Spacer(Modifier.height(6.dp))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                listOf(1, 2, 3, 4, 6).forEach { h ->
+                    FilterChip(
+                        selected = (state.spacingHours ?: 2) == h,
+                        onClick = { vm.update { it.copy(spacingHours = h) } },
+                        label = { Text(stringResource(R.string.prn_min_interval_hours, h)) }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SoundPickerSection(state: MedicationFormState, vm: MedicationFormViewModel) {
+    val ctx = LocalContext.current
+    var activePlayer by remember { mutableStateOf<MediaPlayer?>(null) }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            runCatching { activePlayer?.release() }
+            activePlayer = null
+        }
+    }
+
+    fun previewRawSound(@RawRes rawResId: Int) {
+        runCatching { activePlayer?.release() }
+        activePlayer = runCatching {
+            MediaPlayer.create(ctx, rawResId)?.apply {
+                setOnCompletionListener { mp ->
+                    runCatching { mp.release() }
+                    if (activePlayer === mp) activePlayer = null
+                }
+                start()
+            }
+        }.getOrNull()
+    }
+
+    val options: List<Triple<String?, Int, Int?>> = listOf(
+        Triple(null, R.string.form_sound_auto, null),
+        Triple(NotificationChannels.SOUND_WATER, R.string.form_sound_water, R.raw.sound_routine_water),
+        Triple(NotificationChannels.SOUND_PILL, R.string.form_sound_pill, R.raw.sound_medication_pill),
+        Triple(NotificationChannels.SOUND_EXERCISE, R.string.form_sound_exercise, R.raw.sound_routine_exercise),
+        Triple(NotificationChannels.SOUND_DEFAULT, R.string.form_sound_default, null),
+        Triple(NotificationChannels.SOUND_SILENT, R.string.form_sound_silent, null)
+    )
+
+    Column {
+        SectionLabel(stringResource(R.string.form_sound_section))
+        Spacer(Modifier.height(8.dp))
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            options.forEach { (key, labelRes, rawRes) ->
+                FilterChip(
+                    selected = state.soundKey == key,
+                    onClick = {
+                        vm.update { it.copy(soundKey = key) }
+                        if (rawRes != null) previewRawSound(rawRes)
+                    },
+                    leadingIcon = if (rawRes != null) {
+                        {
+                            Icon(
+                                Icons.AutoMirrored.Outlined.VolumeUp,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    } else null,
+                    label = { Text(stringResource(labelRes)) }
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun NotesSection(state: MedicationFormState, vm: MedicationFormViewModel) {
     Column {
-        SectionLabel(stringResource(R.string.add_med_section_notes))
+        SectionLabel(
+            stringResource(
+                if (state.isRoutine) R.string.add_routine_section_goal
+                else R.string.add_med_section_notes
+            )
+        )
         Spacer(Modifier.height(8.dp))
         OutlinedTextField(
             value = state.notes,
             onValueChange = { v -> vm.update { it.copy(notes = v) } },
-            placeholder = { Text(stringResource(R.string.add_med_notes_hint)) },
+            placeholder = {
+                Text(
+                    stringResource(
+                        if (state.isRoutine) R.string.add_routine_notes_hint
+                        else R.string.add_med_notes_hint
+                    )
+                )
+            },
             modifier = Modifier.fillMaxWidth(),
             minLines = 2,
             maxLines = 5
@@ -784,5 +1262,6 @@ private fun NotesSection(state: MedicationFormState, vm: MedicationFormViewModel
     }
 }
 
+private val INTERVAL_HOUR_OPTIONS = listOf(1, 2, 3, 4, 6, 8, 12)
 private val TIME_FMT: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
 private val DATE_FMT: DateTimeFormatter = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)

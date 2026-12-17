@@ -21,6 +21,9 @@ data class Schedule(
     /** Used by [ScheduleType.INTERVAL_HOURS]. */
     val intervalHours: Int? = null,
     val intervalStartTime: LocalTime? = null,
+    /** Optional inclusive daily cutoff for [ScheduleType.INTERVAL_HOURS] (e.g. 09:00–21:00).
+     *  Null = continuous 24h cycle across midnight. */
+    val intervalEndTime: LocalTime? = null,
 
     /** Used by [ScheduleType.WEEKLY_DAYS]. */
     val daysOfWeek: Set<DayOfWeek> = emptySet(),
@@ -41,10 +44,8 @@ data class Schedule(
                     "INTERVAL_HOURS requires intervalHours > 0"
                 intervalStartTime == null ->
                     "INTERVAL_HOURS requires intervalStartTime"
-                24 % intervalHours != 0 ->
-                    // Not strictly required, but avoids drift across day boundaries;
-                    // enforced by the UI's picker (1, 2, 3, 4, 6, 8, 12 h).
-                    null
+                intervalEndTime != null && intervalEndTime.isBefore(intervalStartTime) ->
+                    "intervalEndTime must not be before intervalStartTime"
                 else -> null
             }
         ScheduleType.WEEKLY_DAYS ->
@@ -56,6 +57,28 @@ data class Schedule(
     }
 
     companion object {
+        /**
+         * Computes all same-day clock times for a bounded [ScheduleType.INTERVAL_HOURS]
+         * window from [start] through [end] (inclusive). Returns empty list if invalid or unbounded.
+         */
+        fun boundedIntervalTimes(
+            intervalHours: Int,
+            start: LocalTime,
+            end: LocalTime?
+        ): List<LocalTime> {
+            if (intervalHours <= 0 || end == null || end.isBefore(start)) return emptyList()
+            val result = mutableListOf<LocalTime>()
+            val startMin = start.hour * 60 + start.minute
+            val endMin = end.hour * 60 + end.minute
+            val stepMin = intervalHours * 60
+            var cur = startMin
+            while (cur <= endMin) {
+                result += LocalTime.of(cur / 60, cur % 60)
+                cur += stepMin
+            }
+            return result
+        }
+
         /** Bitmask representation used for Room storage. Mon=1, Tue=2, ..., Sun=64. */
         fun daysOfWeekToBitmask(days: Set<DayOfWeek>): Int =
             days.fold(0) { acc, d -> acc or (1 shl (d.value - 1)) }

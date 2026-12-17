@@ -9,6 +9,7 @@ import com.medalarm.app.domain.usecase.MarkDoseTakenUseCase
 import com.medalarm.app.domain.usecase.SkipDoseUseCase
 import com.medalarm.app.domain.usecase.SnoozeDoseUseCase
 import com.medalarm.app.notification.NotificationHelper
+import com.medalarm.app.widget.WidgetUpdater
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -24,6 +25,7 @@ class NotificationActionReceiver : BroadcastReceiver() {
     @Inject lateinit var skipDoseUseCase: SkipDoseUseCase
     @Inject lateinit var notificationHelper: NotificationHelper
     @Inject lateinit var alarmRegistrar: AlarmRegistrar
+    @Inject lateinit var widgetUpdater: WidgetUpdater
 
     override fun onReceive(context: Context, intent: Intent) {
         val action = intent.action ?: return
@@ -61,6 +63,7 @@ class NotificationActionReceiver : BroadcastReceiver() {
                     }
                     else -> Timber.w("Unknown notification action: $action")
                 }
+                widgetUpdater.refresh()
             } catch (t: Throwable) {
                 Timber.e(t, "Failed to process notification action $action doseLogId=$doseLogId")
             } finally {

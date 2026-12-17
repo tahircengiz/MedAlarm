@@ -4,11 +4,15 @@ import android.content.Context
 import android.net.Uri
 import com.medalarm.app.BuildConfig
 import com.medalarm.app.data.local.MedAlarmDatabase
+import com.medalarm.app.data.local.dao.DailyHealthNoteDao
 import com.medalarm.app.data.local.dao.DoseLogDao
 import com.medalarm.app.data.local.dao.MedicationDao
+import com.medalarm.app.data.local.dao.RoutineDailyLogDao
 import com.medalarm.app.data.local.dao.ScheduleDao
+import com.medalarm.app.data.local.entity.DailyHealthNoteEntity
 import com.medalarm.app.data.local.entity.DoseLogEntity
 import com.medalarm.app.data.local.entity.MedicationEntity
+import com.medalarm.app.data.local.entity.RoutineDailyLogEntity
 import com.medalarm.app.data.local.entity.ScheduleEntity
 import com.medalarm.app.domain.repository.SettingsRepository
 import androidx.room.withTransaction
@@ -35,6 +39,8 @@ class JsonBackupRepository @Inject constructor(
     private val medicationDao: MedicationDao,
     private val scheduleDao: ScheduleDao,
     private val doseLogDao: DoseLogDao,
+    private val routineDailyLogDao: RoutineDailyLogDao,
+    private val dailyHealthNoteDao: DailyHealthNoteDao,
     private val settingsRepository: SettingsRepository
 ) {
 
@@ -55,6 +61,8 @@ class JsonBackupRepository @Inject constructor(
                 startInclusive = 0L,
                 endExclusive = now.toEpochMilli() + ONE_YEAR_MILLIS
             ).first()
+            val routineDailyLogs = routineDailyLogDao.getAll()
+            val dailyHealthNotes = dailyHealthNoteDao.getAll()
             val settings = settingsRepository.get()
 
             val file = BackupFile(
@@ -63,6 +71,8 @@ class JsonBackupRepository @Inject constructor(
                 medications = meds.map { it.toDto() },
                 schedules = schedules.map { it.toDto() },
                 doseLogs = doseLogs.map { it.toDto() },
+                routineDailyLogs = routineDailyLogs.map { it.toDto() },
+                dailyHealthNotes = dailyHealthNotes.map { it.toDto() },
                 settings = SettingsDto(
                     language = settings.language.name,
                     themeMode = settings.themeMode.name,
@@ -75,7 +85,12 @@ class JsonBackupRepository @Inject constructor(
                     defaultLowStockThreshold = settings.defaultLowStockThreshold,
                     swipeRightAction = settings.swipeRightAction.name,
                     swipeLeftAction = settings.swipeLeftAction.name,
-                    largeTextMode = settings.largeTextMode
+                    largeTextMode = settings.largeTextMode,
+                    quietHoursEnabled = settings.quietHoursEnabled,
+                    quietHoursStartMinute = settings.quietHoursStartMinute,
+                    quietHoursEndMinute = settings.quietHoursEndMinute,
+                    vacationModeEnabled = settings.vacationModeEnabled,
+                    vacationUntilEpochDay = settings.vacationUntilEpochDay
                 )
             )
 
@@ -105,6 +120,12 @@ class JsonBackupRepository @Inject constructor(
                 file.medications.forEach { medicationDao.insert(it.toEntity()) }
                 file.schedules.forEach { scheduleDao.insert(it.toEntity()) }
                 doseLogDao.insertAll(file.doseLogs.map { it.toEntity() })
+                if (file.routineDailyLogs.isNotEmpty()) {
+                    routineDailyLogDao.insertAll(file.routineDailyLogs.map { it.toEntity() })
+                }
+                if (file.dailyHealthNotes.isNotEmpty()) {
+                    dailyHealthNoteDao.insertAll(file.dailyHealthNotes.map { it.toEntity() })
+                }
                 Unit
             }
         }
@@ -121,6 +142,7 @@ class JsonBackupRepository @Inject constructor(
 private fun MedicationEntity.toDto() = MedicationDto(
     id = id,
     name = name,
+    itemKind = itemKind,
     unit = unit,
     dosageAmount = dosageAmount,
     notes = notes,
@@ -133,6 +155,16 @@ private fun MedicationEntity.toDto() = MedicationDto(
     stockThreshold = stockThreshold,
     lowStockNotified = lowStockNotified,
     isActive = isActive,
+    dailyGoalTarget = dailyGoalTarget,
+    dailyGoalUnit = dailyGoalUnit,
+    soundKey = soundKey,
+    pausedUntil = pausedUntil?.toString(),
+    isAsNeeded = isAsNeeded,
+    minIntervalHours = minIntervalHours,
+    tempDosageAmount = tempDosageAmount,
+    tempDosageUntil = tempDosageUntil?.toString(),
+    spacingMedicationId = spacingMedicationId,
+    spacingHours = spacingHours,
     createdAt = createdAt.toString(),
     updatedAt = updatedAt.toString()
 )
@@ -140,6 +172,7 @@ private fun MedicationEntity.toDto() = MedicationDto(
 private fun MedicationDto.toEntity() = MedicationEntity(
     id = id,
     name = name,
+    itemKind = itemKind,
     unit = unit,
     dosageAmount = dosageAmount,
     notes = notes,
@@ -152,7 +185,43 @@ private fun MedicationDto.toEntity() = MedicationEntity(
     stockThreshold = stockThreshold,
     lowStockNotified = lowStockNotified,
     isActive = isActive,
+    dailyGoalTarget = dailyGoalTarget,
+    dailyGoalUnit = dailyGoalUnit,
+    soundKey = soundKey,
+    pausedUntil = pausedUntil?.let(LocalDate::parse),
+    isAsNeeded = isAsNeeded,
+    minIntervalHours = minIntervalHours,
+    tempDosageAmount = tempDosageAmount,
+    tempDosageUntil = tempDosageUntil?.let(LocalDate::parse),
+    spacingMedicationId = spacingMedicationId,
+    spacingHours = spacingHours,
     createdAt = Instant.parse(createdAt),
+    updatedAt = Instant.parse(updatedAt)
+)
+
+private fun DailyHealthNoteEntity.toDto() = DailyHealthNoteDto(
+    date = date.toString(),
+    content = content,
+    updatedAt = updatedAt.toString()
+)
+
+private fun DailyHealthNoteDto.toEntity() = DailyHealthNoteEntity(
+    date = LocalDate.parse(date),
+    content = content,
+    updatedAt = Instant.parse(updatedAt)
+)
+
+private fun RoutineDailyLogEntity.toDto() = RoutineDailyLogDto(
+    medicationId = medicationId,
+    date = date.toString(),
+    extraCount = extraCount,
+    updatedAt = updatedAt.toString()
+)
+
+private fun RoutineDailyLogDto.toEntity() = RoutineDailyLogEntity(
+    medicationId = medicationId,
+    date = LocalDate.parse(date),
+    extraCount = extraCount,
     updatedAt = Instant.parse(updatedAt)
 )
 
@@ -163,6 +232,7 @@ private fun ScheduleEntity.toDto() = ScheduleDto(
     times = times,
     intervalHours = intervalHours,
     intervalStartTime = intervalStartTime,
+    intervalEndTime = intervalEndTime,
     daysOfWeekBitmask = daysOfWeekBitmask,
     mealRelation = mealRelation
 )
@@ -174,6 +244,7 @@ private fun ScheduleDto.toEntity() = ScheduleEntity(
     times = times,
     intervalHours = intervalHours,
     intervalStartTime = intervalStartTime,
+    intervalEndTime = intervalEndTime,
     daysOfWeekBitmask = daysOfWeekBitmask,
     mealRelation = mealRelation
 )
@@ -188,7 +259,8 @@ private fun DoseLogEntity.toDto() = DoseLogDto(
     snoozeCount = snoozeCount,
     snoozeUntil = snoozeUntil?.toString(),
     dosageAmountSnapshot = dosageAmountSnapshot,
-    unitSnapshot = unitSnapshot
+    unitSnapshot = unitSnapshot,
+    note = note
 )
 
 private fun DoseLogDto.toEntity() = DoseLogEntity(
@@ -201,5 +273,6 @@ private fun DoseLogDto.toEntity() = DoseLogEntity(
     snoozeCount = snoozeCount,
     snoozeUntil = snoozeUntil?.let(Instant::parse),
     dosageAmountSnapshot = dosageAmountSnapshot,
-    unitSnapshot = unitSnapshot
+    unitSnapshot = unitSnapshot,
+    note = note
 )

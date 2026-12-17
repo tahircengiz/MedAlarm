@@ -8,6 +8,18 @@ o etikete karşılık gelen bölümü otomatik olarak GitHub Release açıklamas
 > Başlık, etiket adıyla birebir aynı olmalı (örn. etiket `v0.1.0-beta12` → başlık `## v0.1.0-beta12`).
 > Notları sade ve kullanıcı diliyle yazın; commit/PR referansı vermeyin.
 
+## v0.2.0-beta1
+- **Günlük rutinler & Wellness dönüşümü:** İlaçların yanında su içme, egzersiz, yürüyüş, esneme, meditasyon, uyku veya kendi özel rutinlerini ekleyebilir; ana ekranda `Tümü / İlaçlar / Rutinler` filtreleriyle takip edebilirsin.
+- **Her X saatte bir & gündüz bitiş saati:** Rutin ve ilaçlar için belirli saat aralığında (örn. 09:00–21:00 arası 2 saatte bir su) otomatik hatırlatmalar oluşturabilirsin.
+- **Tek kartta tekrar eden rutinler & günlük hedef sayacı:** Gün içinde birden fazla tekrar eden rutinler ana ekranda tek kartta toplanır; tamamlanan/geçen saatler soluk, gelecek saatler renkli görünür. Hedef tanımlı rutinlerde `+1 / −` hızlı sayaçla alarm dışında yaptıklarını da anında ekleyebilir, bildirimde ve akıllı saatte güncel ilerlemeyi (`4/8 bardak`) görebilirsin.
+- **İlaçlarda X günlük geçici duraklatma & geçici doz değişikliği:** Ana ekrandan veya detaydan herhangi bir ilacı dilediğin gün sayısınca (1–90 gün) duraklatabilir ya da X gün boyunca geçici doz (örn. yarım tablet) tanımlayabilirsin; süre bitince otomatik normale döner.
+- **Gerektiğinde (PRN) ilaç takibi:** Ağrı kesici, mide ilacı gibi sabit alarmı olmayan ilaçları tek dokunuşla kaydedebilir; son dozun ne kadar önce alındığını ve minimum bekleme süresi uyarısını görebilirsin.
+- **Bugünkü dozu başka saate kaydırma:** Düzenli programı bozmadan yalnızca o günkü dozu istediğin başka bir saate taşıyabilirsin.
+- **Stok gün tahmini & ilaçlar arası minimum aralık uyarısı:** Stok ekranında ve detayda kalan ilacın yaklaşık kaç gün yeteceği (~X gün / tarih) hesaplanır; birlikte alınmaması gereken ilaçlar (örn. tiroid ve demir) için erken alım uyarısı tanımlanabilir.
+- **Doz & günlük sağlık notları (PDF raporuna dahil):** Her doza ve her güne kısa ölçüm/semptom notu (tansiyon, şeker, yan etki vb.) ekleyebilir; 30 günlük doktor PDF raporunda otomatik olarak görebilirsin.
+- **Özel bildirim sesleri, sessiz saatler & tatil modu:** Su damlası, ilaç kutusu ve egzersiz zili sesleri eklendi; öğe bazında ses seçebilir, rutinler için sessiz saatler veya tatil modu açabilirsin (ilaç alarmları etkilenmez).
+- **Ana ekran widget'ı, Soft Aura tasarımı & 30 günlük ısı haritası:** Telefon ana ekranından tek tıkla doz işaretleme widget'ı, yenilenmiş Soft Aura görünümü, karanlık mod cilası ve geçmiş ekranında 30 günlük takvim ısı haritası + uyum içgörüleri eklendi.
+
 ## v0.1.0-beta19
 - **Kaydırarak gün değiştir:** Ana ekranda boş bir yerde (gün başlığında, ilaç kartlarının arasında ya da altında) parmağını sola kaydırınca sonraki güne, sağa kaydırınca önceki güne geçiyorsun. İlaç kartının üstünde kaydırmak gün değiştirmez: bekleyen dozda eskisi gibi "aldım/atla" yapar, alınmış ya da atlanmış dozda hiçbir şey yapmaz. Oklar ve "Bugüne dön" düğmesi de duruyor.
 

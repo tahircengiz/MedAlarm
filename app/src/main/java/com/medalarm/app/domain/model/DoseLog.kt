@@ -26,5 +26,7 @@ data class DoseLog(
     /** Snapshot of dosage at scheduling time — so historic reports reflect what
      *  was actually planned, not the medication's current (possibly edited) state. */
     val dosageAmountSnapshot: Float,
-    val unitSnapshot: MedicationUnit
+    val unitSnapshot: MedicationUnit,
+    /** Optional short user note attached to this dose (e.g. side effect, meal note). */
+    val note: String? = null
 )

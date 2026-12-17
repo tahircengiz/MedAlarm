@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CheckCircle
@@ -63,6 +64,7 @@ import com.medalarm.app.domain.model.AppLanguage
 import com.medalarm.app.domain.model.ThemeMode
 import com.medalarm.app.permission.CheckStatus
 import com.medalarm.app.permission.OemAutostartHelper
+import com.medalarm.app.ui.common.AuraCard
 
 @Composable
 fun OnboardingScreen(
@@ -85,7 +87,7 @@ fun OnboardingScreen(
         }
     }
 
-    Scaffold { padding ->
+    Scaffold(containerColor = MaterialTheme.colorScheme.background) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -455,13 +457,8 @@ private fun PermissionCard(
     onAction: () -> Unit,
     secondaryAction: Pair<String, () -> Unit>? = null
 ) {
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 6.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant
-        )
+    AuraCard(
+        modifier = Modifier.padding(vertical = 6.dp)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {

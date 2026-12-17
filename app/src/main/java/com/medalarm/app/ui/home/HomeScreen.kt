@@ -1,6 +1,7 @@
 @file:OptIn(
     androidx.compose.material3.ExperimentalMaterial3Api::class,
-    androidx.compose.foundation.ExperimentalFoundationApi::class
+    androidx.compose.foundation.ExperimentalFoundationApi::class,
+    androidx.compose.foundation.layout.ExperimentalLayoutApi::class
 )
 
 package com.medalarm.app.ui.home
@@ -9,22 +10,24 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -32,32 +35,35 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.HourglassEmpty
 import androidx.compose.material.icons.outlined.Inventory2
+import androidx.compose.material.icons.outlined.LocalFireDepartment
 import androidx.compose.material.icons.outlined.Medication
 import androidx.compose.material.icons.outlined.RemoveCircle
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Snooze
-import androidx.compose.material.icons.outlined.Today
 import androidx.compose.material.icons.outlined.Warning
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -68,8 +74,10 @@ import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberSwipeToDismissBoxState
+import androidx.compose.material3.rememberTimePickerState
+import androidx.compose.ui.window.Dialog
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -83,7 +91,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -91,6 +98,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
@@ -101,12 +110,26 @@ import com.medalarm.app.domain.model.DoseLog
 import com.medalarm.app.domain.model.DoseStatus
 import com.medalarm.app.domain.model.Medication
 import com.medalarm.app.domain.model.SwipeAction
-import com.medalarm.app.ui.common.rememberMedicationPhoto
+import com.medalarm.app.domain.usecase.SpacingChecker
+import com.medalarm.app.domain.usecase.SpacingConflict
+import com.medalarm.app.ui.common.ItemFilter
+import com.medalarm.app.ui.common.ItemFilterRow
 import com.medalarm.app.ui.common.MedicationPhotoBox
-import com.medalarm.app.ui.common.dosageText
+import com.medalarm.app.ui.common.ProgressRing
+import com.medalarm.app.ui.common.RoutineCatalog
+import com.medalarm.app.ui.common.RoutineGoalCounterRow
+import com.medalarm.app.ui.common.auraHeroBrush
+import com.medalarm.app.ui.common.rememberMedicationPhoto
 import com.medalarm.app.ui.common.resolveMedicationColor
+import com.medalarm.app.ui.common.subtitleText
+import com.medalarm.app.ui.medication.AddMedicationTypeDialog
+import com.medalarm.app.ui.medication.PauseMedicationDialog
+import com.medalarm.app.ui.medication.RoutineTemplateDialog
 import kotlinx.coroutines.launch
+import java.time.Duration
+import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -115,6 +138,7 @@ import java.time.format.FormatStyle
 @Composable
 fun HomeScreen(
     onAddMedication: (oneTime: Boolean) -> Unit,
+    onAddRoutine: (templateKey: String?) -> Unit,
     onOpenSettings: () -> Unit,
     onOpenHistory: () -> Unit,
     onOpenStock: () -> Unit,
@@ -123,7 +147,13 @@ fun HomeScreen(
 ) {
     val state by viewModel.uiState.collectAsState()
     var actionDose by remember { mutableStateOf<DoseLog?>(null) }
+    var pauseTarget by remember { mutableStateOf<Pair<Medication, Long?>?>(null) }
+    var rescheduleTarget by remember { mutableStateOf<Pair<DoseLog, Medication>?>(null) }
+    var spacingWarning by remember { mutableStateOf<Triple<SpacingConflict, Medication, () -> Unit>?>(null) }
+    var prnEarlyWarning by remember { mutableStateOf<Pair<Medication, Long>?>(null) }
+    var showDailyNoteDialog by remember { mutableStateOf(false) }
     var showAddTypeChooser by remember { mutableStateOf(false) }
+    var showRoutineTemplates by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -136,12 +166,15 @@ fun HomeScreen(
         }
     }
 
-    // Swipe gesture → dose action + undo snackbar. Mistake forgiveness matters for
-    // elderly users, so every swipe can be undone with one tap.
-    val onSwipeAction: (DoseLog, Medication, SwipeAction) -> Unit = { dose, med, action ->
+    // Quick action (1-tap pill or swipe) → dose action + undo snackbar.
+    // Mistake forgiveness matters for elderly users, so every quick action can be undone in one tap.
+    val executeQuickAction: (DoseLog, Medication, SwipeAction) -> Unit = { dose, med, action ->
         viewModel.performSwipeAction(dose.id, action)
         val message = when (action) {
-            SwipeAction.TAKEN -> context.getString(R.string.home_swipe_taken_msg, med.name)
+            SwipeAction.TAKEN -> context.getString(
+                if (med.isRoutine) R.string.home_swipe_done_msg else R.string.home_swipe_taken_msg,
+                med.name
+            )
             SwipeAction.SNOOZE -> context.getString(R.string.home_swipe_snoozed_msg, med.name)
             SwipeAction.SKIP -> context.getString(R.string.home_swipe_skipped_msg, med.name)
             SwipeAction.NONE -> null
@@ -161,34 +194,57 @@ fun HomeScreen(
         }
     }
 
+    val performQuickAction: (DoseLog, Medication, SwipeAction) -> Unit = { dose, med, action ->
+        if (action == SwipeAction.TAKEN && med.isMedication) {
+            val conflict = viewModel.checkSpacingConflict(med)
+            if (conflict != null) {
+                spacingWarning = Triple(conflict, med) { executeQuickAction(dose, med, action) }
+            } else {
+                executeQuickAction(dose, med, action)
+            }
+        } else {
+            executeQuickAction(dose, med, action)
+        }
+    }
+
+    val performPrnLog: (Medication) -> Unit = { med ->
+        val doLog = {
+            viewModel.logAsNeededDose(med.id)
+            val msg = context.getString(R.string.prn_logged_snackbar, med.name)
+            scope.launch {
+                snackbarHostState.currentSnackbarData?.dismiss()
+                snackbarHostState.showSnackbar(msg, duration = SnackbarDuration.Short)
+            }
+            Unit
+        }
+        val conflict = viewModel.checkSpacingConflict(med)
+        if (conflict != null) {
+            spacingWarning = Triple(conflict, med, doLog)
+        } else {
+            doLog()
+        }
+    }
+
     Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
-                    Text(stringResource(R.string.app_name))
-                },
-                actions = {
-                    IconButton(onClick = onOpenStock) {
-                        Icon(Icons.Outlined.Inventory2, contentDescription = stringResource(R.string.home_action_stock))
-                    }
-                    IconButton(onClick = onOpenHistory) {
-                        Icon(Icons.Outlined.History, contentDescription = stringResource(R.string.home_action_history))
-                    }
-                    IconButton(onClick = onOpenSettings) {
-                        Icon(Icons.Outlined.Settings, contentDescription = stringResource(R.string.home_action_settings))
-                    }
-                }
+        // Soft Aura hero handles the top status-bar inset itself so the gradient bleeds edge-to-edge.
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        containerColor = MaterialTheme.colorScheme.background,
+        snackbarHost = {
+            SnackbarHost(
+                hostState = snackbarHostState,
+                modifier = Modifier.navigationBarsPadding()
             )
         },
-        snackbarHost = { SnackbarHost(snackbarHostState) },
         floatingActionButton = {
             if (state.medications.isNotEmpty()) {
                 ExtendedFloatingActionButton(
                     onClick = { showAddTypeChooser = true },
+                    shape = RoundedCornerShape(18.dp),
                     icon = { Icon(Icons.Outlined.Add, contentDescription = null) },
-                    text = { Text(stringResource(R.string.home_add_first)) },
+                    text = { Text(stringResource(R.string.home_add_new)) },
                     containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier.navigationBarsPadding()
                 )
             }
         }
@@ -198,16 +254,38 @@ fun HomeScreen(
                 .fillMaxSize()
                 .padding(padding)
         ) {
+            // Curved Soft Aura gradient header — spans top edge-to-edge behind status bar.
+            AuraHeroHeader(
+                selectedDate = state.selectedDate,
+                doses = state.doses,
+                filter = state.filter,
+                hasRoutines = state.hasRoutines,
+                hasItems = state.medications.isNotEmpty(),
+                last7DaysRatio = state.last7DaysRatio,
+                onPrev = { viewModel.shiftDay(-1) },
+                onNext = { viewModel.shiftDay(1) },
+                onJumpToday = { viewModel.jumpToToday() },
+                onOpenStock = onOpenStock,
+                onOpenHistory = onOpenHistory,
+                onOpenSettings = onOpenSettings
+            )
+
             state.healthReport?.takeIf { it.hasCriticalIssue }?.let {
                 CriticalBanner(onClick = onOpenSettings)
+            }
+
+            if (state.vacationModeActive && state.hasRoutines) {
+                VacationModeBanner(
+                    untilDate = state.vacationUntilDate,
+                    onTurnOff = viewModel::disableVacationMode
+                )
             }
 
             if (state.medications.isEmpty()) {
                 EmptyState(onAdd = { showAddTypeChooser = true })
             } else {
-                // Swiping left/right on free space (header, gaps, below the list) changes
-                // the day. Dose cards consume their own horizontal drags, so a swipe that
-                // starts on a card never reaches this detector.
+                // Swiping left/right on free space (gaps, below the list) changes the day.
+                // Dose cards consume their own horizontal drags, so card swipes never change the day.
                 val swipeThresholdPx = with(LocalDensity.current) { DAY_SWIPE_THRESHOLD.toPx() }
                 Column(
                     modifier = Modifier
@@ -227,39 +305,90 @@ fun HomeScreen(
                             )
                         }
                 ) {
-                    DayHeader(
-                        selectedDate = state.selectedDate,
-                        doses = state.doses,
-                        onPrev = { viewModel.shiftDay(-1) },
-                        onNext = { viewModel.shiftDay(1) },
-                        onJumpToday = { viewModel.jumpToToday() }
+                    ItemFilterRow(
+                        selected = state.filter,
+                        onSelect = viewModel::setFilter,
+                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 6.dp)
+                    )
+                    if (state.pausedMedicationsOnSelectedDate.isNotEmpty()) {
+                        PausedMedicationsStrip(
+                            paused = state.pausedMedicationsOnSelectedDate,
+                            onOpen = onOpenMedication,
+                            onResume = viewModel::resumeMedication
+                        )
+                    }
+                    DailyHealthNoteStrip(
+                        note = state.dailyHealthNote?.content,
+                        onClick = { showDailyNoteDialog = true }
                     )
                     DoseList(
                         medications = state.medications,
                         doses = state.doses,
+                        asNeededMedications = state.asNeededMedications,
+                        recentTakenLogs = state.recentTakenLogs,
+                        routineExtraCounts = state.routineExtraCounts,
+                        routineStreaks = state.routineStreaks,
+                        filter = state.filter,
+                        hasRoutines = state.hasRoutines,
+                        hasMedications = state.hasMedications,
                         swipeRightAction = state.swipeRightAction,
                         swipeLeftAction = state.swipeLeftAction,
-                        onSwipeAction = onSwipeAction,
+                        onSwipeAction = performQuickAction,
+                        onQuickDone = { dose, med ->
+                            performQuickAction(dose, med, SwipeAction.TAKEN)
+                        },
+                        onLogPrn = { med ->
+                            val waitMin = SpacingChecker.checkPrnWaitRemainingMinutes(
+                                target = med,
+                                recentTakenLogs = state.recentTakenLogs
+                            )
+                            if (waitMin != null) {
+                                prnEarlyWarning = med to waitMin
+                            } else {
+                                performPrnLog(med)
+                            }
+                        },
+                        onAdjustRoutineGoal = viewModel::adjustRoutineGoal,
                         onDoseClick = { actionDose = it },
-                        onOpenMedication = onOpenMedication
+                        onOpenMedication = onOpenMedication,
+                        onQuickAddRoutine = { showRoutineTemplates = true },
+                        onQuickAddMedication = { onAddMedication(false) }
                     )
                 }
             }
         }
     }
 
-    // Ask one-time vs regular before opening the add form.
+    // Ask medication (regular/one-time) vs daily routine before opening the add form.
     if (showAddTypeChooser) {
-        com.medalarm.app.ui.medication.AddMedicationTypeDialog(
+        AddMedicationTypeDialog(
             onDismiss = { showAddTypeChooser = false },
-            onPick = { oneTime ->
+            onPickRegular = {
                 showAddTypeChooser = false
-                onAddMedication(oneTime)
+                onAddMedication(false)
+            },
+            onPickOneTime = {
+                showAddTypeChooser = false
+                onAddMedication(true)
+            },
+            onPickRoutine = {
+                showAddTypeChooser = false
+                showRoutineTemplates = true
             }
         )
     }
 
-    // Manual action sheet — tap a dose to mark it without waiting for the notification.
+    if (showRoutineTemplates) {
+        RoutineTemplateDialog(
+            onDismiss = { showRoutineTemplates = false },
+            onPickTemplate = { templateKey ->
+                showRoutineTemplates = false
+                onAddRoutine(templateKey)
+            }
+        )
+    }
+
+    // Manual action sheet — tap a dose card for Snooze, Skip, Undo, or full box photo.
     actionDose?.let { dose ->
         val med = state.medications.firstOrNull { it.id == dose.medicationId }
         if (med != null) {
@@ -267,12 +396,637 @@ fun HomeScreen(
                 dose = dose,
                 medication = med,
                 onDismiss = { actionDose = null },
-                onTaken = { viewModel.markTaken(dose.id); actionDose = null },
+                onTaken = {
+                    actionDose = null
+                    performQuickAction(dose, med, SwipeAction.TAKEN)
+                },
                 onSkip = { viewModel.skip(dose.id); actionDose = null },
                 onSnooze = { viewModel.snooze(dose.id); actionDose = null },
+                onReschedule = {
+                    actionDose = null
+                    rescheduleTarget = dose to med
+                },
+                onSaveNote = { note -> viewModel.saveDoseNote(dose.id, note) },
                 onUndo = { viewModel.revert(dose.id); actionDose = null },
+                onPauseTemporarily = {
+                    actionDose = null
+                    pauseTarget = med to dose.id
+                },
                 onOpenMedication = { actionDose = null; onOpenMedication(med.id) }
             )
+        }
+    }
+
+    rescheduleTarget?.let { (dose, med) ->
+        val currentLocalTime = dose.scheduledAt.atZone(ZoneId.systemDefault()).toLocalTime()
+        RescheduleTimePickerDialog(
+            initialTime = currentLocalTime,
+            onDismiss = { rescheduleTarget = null },
+            onPick = { newTime ->
+                rescheduleTarget = null
+                viewModel.rescheduleDose(dose.id, newTime)
+                val msg = context.getString(
+                    R.string.dose_rescheduled_snackbar,
+                    med.name,
+                    newTime.format(TIME_FMT)
+                )
+                scope.launch {
+                    snackbarHostState.currentSnackbarData?.dismiss()
+                    snackbarHostState.showSnackbar(msg, duration = SnackbarDuration.Short)
+                }
+            }
+        )
+    }
+
+    spacingWarning?.let { (conflict, med, proceed) ->
+        AlertDialog(
+            onDismissRequest = { spacingWarning = null },
+            title = { Text(stringResource(R.string.spacing_conflict_title)) },
+            text = {
+                Text(
+                    stringResource(
+                        R.string.spacing_conflict_body,
+                        conflict.otherMedication.name,
+                        formatDurationShort(conflict.takenMinutesAgo),
+                        formatDurationShort(conflict.waitRemainingMinutes),
+                        conflict.requiredHours,
+                        med.name
+                    )
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    spacingWarning = null
+                    proceed()
+                }) {
+                    Text(stringResource(R.string.spacing_conflict_take_anyway))
+                }
+            },
+            dismissButton = {
+                Button(onClick = { spacingWarning = null }) {
+                    Text(stringResource(R.string.spacing_conflict_wait))
+                }
+            }
+        )
+    }
+
+    prnEarlyWarning?.let { (med, waitMin) ->
+        AlertDialog(
+            onDismissRequest = { prnEarlyWarning = null },
+            title = { Text(stringResource(R.string.prn_confirm_early_title)) },
+            text = {
+                Text(
+                    stringResource(
+                        R.string.prn_confirm_early_body,
+                        med.name,
+                        formatDurationShort(waitMin),
+                        med.minIntervalHours ?: 0
+                    )
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    prnEarlyWarning = null
+                    performPrnLog(med)
+                }) {
+                    Text(stringResource(R.string.prn_confirm_anyway))
+                }
+            },
+            dismissButton = {
+                Button(onClick = { prnEarlyWarning = null }) {
+                    Text(stringResource(R.string.spacing_conflict_wait))
+                }
+            }
+        )
+    }
+
+    if (showDailyNoteDialog) {
+        DailyHealthNoteDialog(
+            date = state.selectedDate,
+            initialText = state.dailyHealthNote?.content.orEmpty(),
+            onDismiss = { showDailyNoteDialog = false },
+            onSave = { content ->
+                showDailyNoteDialog = false
+                viewModel.saveDailyHealthNote(content)
+            }
+        )
+    }
+
+    pauseTarget?.let { (med, activeDoseId) ->
+        PauseMedicationDialog(
+            medicationName = med.name,
+            onDismiss = { pauseTarget = null },
+            onPauseDays = { days ->
+                pauseTarget = null
+                viewModel.pauseMedicationForDays(med.id, days, activeDoseId)
+                val msg = context.getString(R.string.home_paused_snackbar, med.name, days)
+                scope.launch {
+                    snackbarHostState.currentSnackbarData?.dismiss()
+                    snackbarHostState.showSnackbar(msg, duration = SnackbarDuration.Short)
+                }
+            },
+            onPauseIndefinitely = {
+                pauseTarget = null
+                viewModel.pauseMedicationIndefinitely(med.id, activeDoseId)
+            }
+        )
+    }
+}
+
+/**
+ * Curved Soft Aura Wellness hero header:
+ * - Teal-to-sky calm gradient with translucent top action pills (Stock, History, Settings)
+ * - Day navigation arrows + "Jump to today" pill on non-today dates
+ * - Animated circular progress ring + 7-day wellness rhythm strip
+ */
+@Composable
+private fun AuraHeroHeader(
+    selectedDate: LocalDate,
+    doses: List<DoseLog>,
+    filter: ItemFilter,
+    hasRoutines: Boolean,
+    hasItems: Boolean,
+    last7DaysRatio: List<Float>,
+    onPrev: () -> Unit,
+    onNext: () -> Unit,
+    onJumpToday: () -> Unit,
+    onOpenStock: () -> Unit,
+    onOpenHistory: () -> Unit,
+    onOpenSettings: () -> Unit
+) {
+    val today = LocalDate.now()
+    val isToday = selectedDate == today
+    val dayTitle = when (selectedDate) {
+        today -> stringResource(R.string.home_today)
+        today.plusDays(1) -> stringResource(R.string.home_tomorrow)
+        today.minusDays(1) -> stringResource(R.string.home_yesterday)
+        else -> selectedDate.format(DATE_FMT_LONG)
+    }
+    val subtitleDate = dayHeaderSubtitleDate(selectedDate, today)
+    val takenCount = doses.count { it.status == DoseStatus.TAKEN }
+    val totalCount = doses.size
+    val ratio = if (totalCount == 0) 0f else takenCount.toFloat() / totalCount
+    val pct = (ratio * 100).toInt()
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp))
+            .background(auraHeroBrush())
+            .statusBarsPadding()
+            .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 20.dp)
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            // Top bar: app title + frosted action circles
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.app_name),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color.White
+                    )
+                    if (isToday && totalCount > 0 && pct >= 50) {
+                        Text(
+                            text = if (pct == 100) {
+                                stringResource(R.string.home_aura_all_done)
+                            } else {
+                                stringResource(R.string.home_aura_great_pace)
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color.White.copy(alpha = 0.84f)
+                        )
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AuraTopIconButton(
+                        icon = Icons.Outlined.Inventory2,
+                        contentDescription = stringResource(R.string.home_action_stock),
+                        onClick = onOpenStock
+                    )
+                    AuraTopIconButton(
+                        icon = Icons.Outlined.History,
+                        contentDescription = stringResource(R.string.home_action_history),
+                        onClick = onOpenHistory
+                    )
+                    AuraTopIconButton(
+                        icon = Icons.Outlined.Settings,
+                        contentDescription = stringResource(R.string.home_action_settings),
+                        onClick = onOpenSettings
+                    )
+                }
+            }
+
+            if (hasItems) {
+                Spacer(Modifier.height(14.dp))
+
+                // Day switcher row
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    AuraSmallNavButton(
+                        icon = Icons.Outlined.ChevronLeft,
+                        contentDescription = stringResource(R.string.home_prev_day),
+                        onClick = onPrev
+                    )
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = dayTitle,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color.White
+                            )
+                            if (!isToday) {
+                                Surface(
+                                    onClick = onJumpToday,
+                                    shape = RoundedCornerShape(50),
+                                    color = Color.White.copy(alpha = 0.22f)
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.home_jump_today),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = Color.White,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                    )
+                                }
+                            }
+                        }
+                        if (subtitleDate != null) {
+                            Text(
+                                text = subtitleDate.format(DATE_FMT_LONG),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Color.White.copy(alpha = 0.78f)
+                            )
+                        }
+                    }
+                    AuraSmallNavButton(
+                        icon = Icons.Outlined.ChevronRight,
+                        contentDescription = stringResource(R.string.home_next_day),
+                        onClick = onNext
+                    )
+                }
+
+                // Ring + Progress copy + 7-day wellness rhythm bar
+                if (totalCount > 0 || last7DaysRatio.any { it > 0f }) {
+                    Spacer(Modifier.height(14.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(22.dp))
+                            .background(Color.White.copy(alpha = 0.13f))
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        ProgressRing(
+                            progress = ratio,
+                            size = 56.dp,
+                            strokeWidth = 5.5.dp,
+                            activeColor = Color.White,
+                            trackColor = Color.White.copy(alpha = 0.24f)
+                        ) {
+                            Text(
+                                text = "$pct%",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White
+                            )
+                        }
+                        Spacer(Modifier.width(14.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            val progressText = when {
+                                totalCount == 0 -> stringResource(R.string.home_no_doses_day)
+                                takenCount == totalCount -> when {
+                                    filter == ItemFilter.ROUTINES -> stringResource(R.string.home_progress_done_routines)
+                                    filter == ItemFilter.ALL && hasRoutines -> stringResource(R.string.home_progress_done_all)
+                                    else -> stringResource(R.string.home_progress_done)
+                                }
+                                else -> when {
+                                    filter == ItemFilter.ROUTINES -> stringResource(R.string.home_progress_routines, takenCount, totalCount)
+                                    filter == ItemFilter.ALL && hasRoutines -> stringResource(R.string.home_progress_all, takenCount, totalCount)
+                                    else -> stringResource(R.string.home_progress, takenCount, totalCount)
+                                }
+                            }
+                            Text(
+                                text = progressText,
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.Medium,
+                                color = Color.White
+                            )
+                            if (last7DaysRatio.isNotEmpty()) {
+                                Spacer(Modifier.height(8.dp))
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    last7DaysRatio.forEach { dayRatio ->
+                                        val alpha = when {
+                                            dayRatio >= 0.99f -> 1f
+                                            dayRatio > 0f -> 0.58f
+                                            else -> 0.22f
+                                        }
+                                        Box(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .height(6.dp)
+                                                .clip(RoundedCornerShape(3.dp))
+                                                .background(Color.White.copy(alpha = alpha))
+                                        )
+                                    }
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(
+                                        text = stringResource(R.string.home_aura_seven_days),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = Color.White.copy(alpha = 0.82f)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AuraTopIconButton(
+    icon: ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit
+) {
+    Surface(
+        onClick = onClick,
+        shape = CircleShape,
+        color = Color.White.copy(alpha = 0.16f),
+        modifier = Modifier.size(42.dp)
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                icon,
+                contentDescription = contentDescription,
+                tint = Color.White,
+                modifier = Modifier.size(21.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun AuraSmallNavButton(
+    icon: ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit
+) {
+    IconButton(
+        onClick = onClick,
+        modifier = Modifier
+            .size(40.dp)
+            .clip(CircleShape)
+            .background(Color.White.copy(alpha = 0.14f))
+    ) {
+        Icon(
+            icon,
+            contentDescription = contentDescription,
+            tint = Color.White
+        )
+    }
+}
+
+@Composable
+private fun DailyHealthNoteStrip(
+    note: String?,
+    onClick: () -> Unit
+) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.14f)),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 4.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                Icons.Outlined.EditNote,
+                contentDescription = null,
+                tint = if (note.isNullOrBlank()) MaterialTheme.colorScheme.onSurfaceVariant
+                else MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = note?.takeIf { it.isNotBlank() } ?: stringResource(R.string.daily_note_add),
+                style = MaterialTheme.typography.bodySmall,
+                color = if (note.isNullOrBlank()) MaterialTheme.colorScheme.onSurfaceVariant
+                else MaterialTheme.colorScheme.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+        }
+    }
+}
+
+@Composable
+private fun DailyHealthNoteDialog(
+    date: LocalDate,
+    initialText: String,
+    onDismiss: () -> Unit,
+    onSave: (String) -> Unit
+) {
+    var text by remember(initialText) { mutableStateOf(initialText) }
+    val bpPrefix = stringResource(R.string.daily_note_chip_bp)
+    val glucosePrefix = stringResource(R.string.daily_note_chip_glucose)
+    val symptomPrefix = stringResource(R.string.daily_note_chip_symptom)
+
+    fun appendPrefix(prefix: String) {
+        text = if (text.isBlank()) prefix else "$text\n$prefix"
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.daily_note_title, date.format(DATE_FMT_LONG))) },
+        text = {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    AssistChip(onClick = { appendPrefix(bpPrefix) }, label = { Text(bpPrefix.trim()) })
+                    AssistChip(onClick = { appendPrefix(glucosePrefix) }, label = { Text(glucosePrefix.trim()) })
+                    AssistChip(onClick = { appendPrefix(symptomPrefix) }, label = { Text(symptomPrefix.trim()) })
+                }
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = it.take(300) },
+                    placeholder = { Text(stringResource(R.string.daily_note_placeholder)) },
+                    minLines = 3,
+                    maxLines = 5,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        confirmButton = {
+            Button(onClick = { onSave(text) }) {
+                Text(stringResource(R.string.save))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+        }
+    )
+}
+
+@Composable
+private fun RescheduleTimePickerDialog(
+    initialTime: LocalTime,
+    onDismiss: () -> Unit,
+    onPick: (LocalTime) -> Unit
+) {
+    val pickerState = rememberTimePickerState(
+        initialHour = initialTime.hour,
+        initialMinute = initialTime.minute,
+        is24Hour = true
+    )
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            shape = RoundedCornerShape(24.dp),
+            color = MaterialTheme.colorScheme.surface
+        ) {
+            Column(
+                modifier = Modifier.padding(20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                TimePicker(state = pickerState)
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+                    TextButton(onClick = { onPick(LocalTime.of(pickerState.hour, pickerState.minute)) }) {
+                        Text(stringResource(R.string.save))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PausedMedicationsStrip(
+    paused: List<Medication>,
+    onOpen: (Long) -> Unit,
+    onResume: (Long) -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        paused.forEach { med ->
+            val until = med.pausedUntil ?: return@forEach
+            Surface(
+                onClick = { onOpen(med.id) },
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.72f),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 12.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        Icons.Outlined.Snooze,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = stringResource(
+                            R.string.home_paused_banner_item,
+                            med.name,
+                            until.format(DATE_FMT_LONG)
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(onClick = { onResume(med.id) }) {
+                        Text(
+                            stringResource(R.string.med_resume_now),
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun VacationModeBanner(
+    untilDate: LocalDate?,
+    onTurnOff: () -> Unit
+) {
+    Surface(
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        shape = RoundedCornerShape(18.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                Icons.Outlined.Snooze,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                modifier = Modifier.size(20.dp)
+            )
+            Spacer(Modifier.width(10.dp))
+            Text(
+                text = if (untilDate != null) {
+                    stringResource(R.string.home_vacation_banner_until, untilDate.format(DATE_FMT_LONG))
+                } else {
+                    stringResource(R.string.home_vacation_banner)
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                modifier = Modifier.weight(1f)
+            )
+            TextButton(onClick = onTurnOff) {
+                Text(stringResource(R.string.home_vacation_turn_off))
+            }
         }
     }
 }
@@ -281,15 +1035,15 @@ fun HomeScreen(
 private fun CriticalBanner(onClick: () -> Unit) {
     Surface(
         color = MaterialTheme.colorScheme.errorContainer,
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(18.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .padding(horizontal = 16.dp, vertical = 10.dp)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
+                .padding(14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
@@ -323,13 +1077,13 @@ private fun EmptyState(onAdd: () -> Unit) {
                 modifier = Modifier
                     .size(112.dp)
                     .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                    .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f))
             ) {
                 Icon(
                     Icons.Outlined.Medication,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(56.dp)
+                    modifier = Modifier.size(54.dp)
                 )
             }
             Spacer(Modifier.height(24.dp))
@@ -346,122 +1100,13 @@ private fun EmptyState(onAdd: () -> Unit) {
             Spacer(Modifier.height(24.dp))
             Button(
                 onClick = onAdd,
-                modifier = Modifier.height(56.dp),
+                shape = RoundedCornerShape(18.dp),
+                modifier = Modifier.height(54.dp),
                 contentPadding = PaddingValues(horizontal = 24.dp)
             ) {
                 Icon(Icons.Outlined.Add, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
-                Text(stringResource(R.string.home_add_first), style = MaterialTheme.typography.titleMedium)
-            }
-        }
-    }
-}
-
-/**
- * Colorful hero header: day navigation + daily progress in one card.
- * Big arrows (48dp targets) and a clear progress line for at-a-glance status.
- */
-@Composable
-private fun DayHeader(
-    selectedDate: LocalDate,
-    doses: List<DoseLog>,
-    onPrev: () -> Unit,
-    onNext: () -> Unit,
-    onJumpToday: () -> Unit
-) {
-    val today = LocalDate.now()
-    val label = when (selectedDate) {
-        today -> stringResource(R.string.home_today)
-        today.plusDays(1) -> stringResource(R.string.home_tomorrow)
-        today.minusDays(1) -> stringResource(R.string.home_yesterday)
-        else -> selectedDate.format(DATE_FMT_LONG)
-    }
-    val isToday = selectedDate == today
-    val takenCount = doses.count { it.status == DoseStatus.TAKEN }
-    val totalCount = doses.size
-
-    Surface(
-        shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.22f)),
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp)
-    ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(onClick = onPrev) {
-                    Icon(
-                        Icons.Outlined.ChevronLeft,
-                        contentDescription = stringResource(R.string.home_prev_day),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                Column(
-                    modifier = Modifier.weight(1f),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text(
-                        label,
-                        style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    dayHeaderSubtitleDate(selectedDate, today)?.let { date ->
-                        Text(
-                            date.format(DATE_FMT_LONG),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    if (!isToday) {
-                        TextButton(onClick = onJumpToday) {
-                            Icon(
-                                Icons.Outlined.Today,
-                                contentDescription = null,
-                                modifier = Modifier.size(ButtonDefaults.IconSize)
-                            )
-                            Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                            Text(stringResource(R.string.home_jump_today))
-                        }
-                    }
-                }
-                IconButton(onClick = onNext) {
-                    Icon(
-                        Icons.Outlined.ChevronRight,
-                        contentDescription = stringResource(R.string.home_next_day),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-
-            if (totalCount > 0) {
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = if (takenCount == totalCount) {
-                        stringResource(R.string.home_progress_done)
-                    } else {
-                        stringResource(R.string.home_progress, takenCount, totalCount)
-                    },
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 8.dp)
-                )
-                Spacer(Modifier.height(8.dp))
-                LinearProgressIndicator(
-                    progress = { if (totalCount == 0) 0f else takenCount.toFloat() / totalCount },
-                    strokeCap = StrokeCap.Round,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(10.dp)
-                        .padding(horizontal = 8.dp)
-                        .clip(RoundedCornerShape(5.dp))
-                )
-                Spacer(Modifier.height(4.dp))
+                Text(stringResource(R.string.home_add_new), style = MaterialTheme.typography.titleMedium)
             }
         }
     }
@@ -471,45 +1116,525 @@ private fun DayHeader(
 private fun DoseList(
     medications: List<Medication>,
     doses: List<DoseLog>,
+    asNeededMedications: List<Medication>,
+    recentTakenLogs: List<DoseLog>,
+    routineExtraCounts: Map<Long, Int>,
+    routineStreaks: Map<Long, Int>,
+    filter: ItemFilter,
+    hasRoutines: Boolean,
+    hasMedications: Boolean,
     swipeRightAction: SwipeAction,
     swipeLeftAction: SwipeAction,
     onSwipeAction: (DoseLog, Medication, SwipeAction) -> Unit,
+    onQuickDone: (DoseLog, Medication) -> Unit,
+    onLogPrn: (Medication) -> Unit,
+    onAdjustRoutineGoal: (Long, Int) -> Unit,
     onDoseClick: (DoseLog) -> Unit,
-    onOpenMedication: (Long) -> Unit
+    onOpenMedication: (Long) -> Unit,
+    onQuickAddRoutine: () -> Unit,
+    onQuickAddMedication: () -> Unit
 ) {
     val byId = remember(medications) { medications.associateBy { it.id } }
-    // The next dose still awaiting action — the single "you are here" point on the day's rail.
-    val nextDueId = remember(doses) { doses.firstOrNull { it.status == DoseStatus.PENDING }?.id }
+    val now = remember(doses, recentTakenLogs) { Instant.now() }
+    val goalRoutines = remember(medications, filter) {
+        medications.filter { it.hasDailyGoal && filter.matches(it.itemKind) }
+    }
+    val entries = remember(doses, byId, now, goalRoutines) {
+        buildHomeTimelineEntries(doses, byId, now = now, extraGoalRoutines = goalRoutines)
+    }
+    // The next dose still awaiting action — highlighted with the warm coral Soft Aura spotlight.
+    val nextDueId = remember(doses, now) {
+        doses.firstOrNull {
+            (it.status == DoseStatus.PENDING || it.status == DoseStatus.SNOOZED) &&
+                !it.scheduledAt.isBefore(now)
+        }?.id ?: doses.firstOrNull {
+            it.status == DoseStatus.PENDING || it.status == DoseStatus.SNOOZED
+        }?.id
+    }
 
-    if (doses.isEmpty()) {
+    if (entries.isEmpty() && asNeededMedications.isEmpty()) {
         Box(modifier = Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
-            Text(
-                stringResource(R.string.home_no_doses_day),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                val emptyMessage = when {
+                    filter == ItemFilter.ROUTINES && !hasRoutines -> stringResource(R.string.home_no_routines_yet)
+                    filter == ItemFilter.ROUTINES -> stringResource(R.string.home_no_routines_day)
+                    filter == ItemFilter.MEDICATIONS && !hasMedications -> stringResource(R.string.home_no_meds_yet)
+                    else -> stringResource(R.string.home_no_doses_day)
+                }
+                Text(
+                    emptyMessage,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                if (filter == ItemFilter.ROUTINES && !hasRoutines) {
+                    Spacer(Modifier.height(16.dp))
+                    FilledTonalButton(onClick = onQuickAddRoutine) {
+                        Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.add_routine_title))
+                    }
+                } else if (filter == ItemFilter.MEDICATIONS && !hasMedications) {
+                    Spacer(Modifier.height(16.dp))
+                    FilledTonalButton(onClick = onQuickAddMedication) {
+                        Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.home_add_first))
+                    }
+                }
+            }
         }
     } else {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 104.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            items(doses, key = { it.id }) { dose ->
-                val med = byId[dose.medicationId]
-                if (med != null) {
-                    SwipeableDoseCard(
-                        dose = dose,
+            items(entries, key = { it.key }) { entry ->
+                when (entry) {
+                    is HomeTimelineEntry.SingleDose -> {
+                        SwipeableDoseCard(
+                            dose = entry.dose,
+                            medication = entry.medication,
+                            routineStreak = routineStreaks[entry.medication.id] ?: 0,
+                            isNextDue = entry.dose.id == nextDueId,
+                            swipeRightAction = swipeRightAction,
+                            swipeLeftAction = swipeLeftAction,
+                            onSwipeAction = onSwipeAction,
+                            onQuickDone = { onQuickDone(entry.dose, entry.medication) },
+                            onClick = { onDoseClick(entry.dose) },
+                            onLongClick = { onOpenMedication(entry.medication.id) }
+                        )
+                    }
+                    is HomeTimelineEntry.GroupedRoutine -> {
+                        GroupedRoutineCard(
+                            entry = entry,
+                            now = now,
+                            extraCount = routineExtraCounts[entry.medication.id] ?: 0,
+                            routineStreak = routineStreaks[entry.medication.id] ?: 0,
+                            isNextDue = entry.doses.any { it.id == nextDueId },
+                            onQuickDone = { targetDose -> onQuickDone(targetDose, entry.medication) },
+                            onIncrementGoal = { onAdjustRoutineGoal(entry.medication.id, +1) },
+                            onDecrementGoal = { onAdjustRoutineGoal(entry.medication.id, -1) },
+                            onSlotClick = onDoseClick,
+                            onOpenRoutine = { onOpenMedication(entry.medication.id) }
+                        )
+                    }
+                }
+            }
+
+            if (asNeededMedications.isNotEmpty()) {
+                item(key = "prn-header") {
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = stringResource(R.string.prn_section_title),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                items(asNeededMedications, key = { "prn-${it.id}" }) { med ->
+                    PrnMedicationCard(
                         medication = med,
-                        isNextDue = dose.id == nextDueId,
-                        swipeRightAction = swipeRightAction,
-                        swipeLeftAction = swipeLeftAction,
-                        onSwipeAction = onSwipeAction,
-                        onClick = { onDoseClick(dose) },
-                        onLongClick = { onOpenMedication(med.id) }
+                        recentTakenLogs = recentTakenLogs,
+                        now = now,
+                        onLogDose = { onLogPrn(med) },
+                        onOpen = { onOpenMedication(med.id) }
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun PrnMedicationCard(
+    medication: Medication,
+    recentTakenLogs: List<DoseLog>,
+    now: Instant,
+    onLogDose: () -> Unit,
+    onOpen: () -> Unit
+) {
+    val accent = resolveMedicationColor(medication.colorHex)
+    val lastTaken = remember(recentTakenLogs, medication.id) {
+        recentTakenLogs
+            .filter { it.medicationId == medication.id && it.status == DoseStatus.TAKEN }
+            .maxByOrNull { it.actionAt ?: it.scheduledAt }
+    }
+    val waitRemainingMin = remember(recentTakenLogs, medication.id, now) {
+        SpacingChecker.checkPrnWaitRemainingMinutes(medication, recentTakenLogs, now)
+    }
+
+    Card(
+        onClick = onOpen,
+        shape = RoundedCornerShape(22.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        border = BorderStroke(
+            width = if (waitRemainingMin != null) 1.5.dp else 1.dp,
+            color = if (waitRemainingMin != null) MaterialTheme.colorScheme.tertiary.copy(alpha = 0.65f)
+            else MaterialTheme.colorScheme.outline.copy(alpha = 0.14f)
+        ),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(46.dp)
+                    .clip(CircleShape)
+                    .background(accent.copy(alpha = 0.16f))
+            ) {
+                Icon(
+                    Icons.Outlined.Medication,
+                    contentDescription = null,
+                    tint = accent,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = medication.name,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(Modifier.height(2.dp))
+                val lastTakenLabel = if (lastTaken != null) {
+                    val mins = Duration.between(lastTaken.actionAt ?: lastTaken.scheduledAt, now)
+                        .toMinutes().coerceAtLeast(0)
+                    stringResource(R.string.prn_last_taken, formatDurationShort(mins))
+                } else {
+                    stringResource(R.string.prn_not_taken_recently)
+                }
+                Text(
+                    text = "${medication.subtitleText()} · $lastTakenLabel",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (waitRemainingMin != null && medication.minIntervalHours != null) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = stringResource(
+                            R.string.prn_wait_warning,
+                            formatDurationShort(waitRemainingMin),
+                            medication.minIntervalHours
+                        ),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.tertiary
+                    )
+                }
+            }
+            Spacer(Modifier.width(8.dp))
+            Surface(
+                onClick = onLogDose,
+                shape = RoundedCornerShape(50),
+                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)
+            ) {
+                Text(
+                    text = stringResource(R.string.prn_log_btn),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Single consolidated Soft Aura card for a routine that repeats multiple times on the
+ * same day (e.g. water every 2h). All of the day's clock times appear as tappable chips
+ * inside the card: completed and past times are greyed out, upcoming times are colored.
+ */
+@Composable
+private fun GroupedRoutineCard(
+    entry: HomeTimelineEntry.GroupedRoutine,
+    now: Instant,
+    extraCount: Int,
+    routineStreak: Int,
+    isNextDue: Boolean,
+    onQuickDone: (DoseLog) -> Unit,
+    onIncrementGoal: () -> Unit,
+    onDecrementGoal: () -> Unit,
+    onSlotClick: (DoseLog) -> Unit,
+    onOpenRoutine: () -> Unit
+) {
+    val med = entry.medication
+    val accent = resolveMedicationColor(med.colorHex)
+    val coral = MaterialTheme.colorScheme.tertiary
+    val nextUpcoming = entry.nextUpcomingDose(now)
+    val targetDose = nextUpcoming ?: entry.primaryActionableDose
+    val goalTarget = med.dailyGoalTarget?.takeIf { med.hasDailyGoal }
+    val totalGoalCount = entry.completedCount + extraCount
+    val allDone = if (goalTarget != null) {
+        totalGoalCount >= goalTarget
+    } else {
+        entry.doses.isNotEmpty() && entry.completedCount == entry.doses.size
+    }
+
+    // Swallow horizontal drags on the card so interacting with it never shifts the day.
+    Box(Modifier.pointerInput(Unit) { detectHorizontalDragGestures { change, _ -> change.consume() } }) {
+        Card(
+            shape = RoundedCornerShape(22.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .combinedClickable(
+                    onClick = {
+                        if (targetDose != null) onSlotClick(targetDose) else onOpenRoutine()
+                    },
+                    onLongClick = onOpenRoutine
+                ),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            elevation = CardDefaults.cardElevation(defaultElevation = if (isNextDue) 3.dp else 1.dp),
+            border = if (isNextDue) {
+                BorderStroke(1.5.dp, coral.copy(alpha = 0.78f))
+            } else {
+                BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.12f))
+            }
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 14.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(50.dp)
+                            .clip(CircleShape)
+                            .background(accent.copy(alpha = if (allDone) 0.10f else 0.16f))
+                    ) {
+                        Icon(
+                            RoutineCatalog.iconFor(med),
+                            contentDescription = null,
+                            tint = if (allDone) accent.copy(alpha = 0.55f) else accent,
+                            modifier = Modifier.size(26.dp)
+                        )
+                    }
+
+                    Spacer(Modifier.width(14.dp))
+
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = med.name,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            textDecoration = if (allDone) TextDecoration.LineThrough else TextDecoration.None,
+                            color = if (allDone) MaterialTheme.colorScheme.onSurfaceVariant
+                            else MaterialTheme.colorScheme.onSurface
+                        )
+                        Spacer(Modifier.height(3.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            val subtitle = if (goalTarget != null) {
+                                med.subtitleText()
+                            } else {
+                                "${med.subtitleText()} · ${entry.completedCount}/${entry.doses.size}"
+                            }
+                            Text(
+                                text = subtitle,
+                                style = MaterialTheme.typography.bodyMedium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f, fill = false)
+                            )
+                            if (routineStreak >= 2) {
+                                Spacer(Modifier.width(8.dp))
+                                Surface(
+                                    shape = RoundedCornerShape(50),
+                                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                    ) {
+                                        Icon(
+                                            Icons.Outlined.LocalFireDepartment,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(13.dp)
+                                        )
+                                        Spacer(Modifier.width(2.dp))
+                                        Text(
+                                            text = stringResource(R.string.routine_streak_short, routineStreak),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Spacer(Modifier.width(10.dp))
+
+                    Column(horizontalAlignment = Alignment.End) {
+                        if (targetDose != null) {
+                            val pillColor = if (isNextDue) coral else accent
+                            Text(
+                                text = formatTime(targetDose),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isNextDue) coral else MaterialTheme.colorScheme.onSurface
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            Surface(
+                                onClick = { onQuickDone(targetDose) },
+                                shape = RoundedCornerShape(50),
+                                color = pillColor.copy(alpha = 0.15f)
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Outlined.Check,
+                                        contentDescription = null,
+                                        tint = pillColor,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(
+                                        text = stringResource(R.string.action_done),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = pillColor
+                                    )
+                                }
+                            }
+                        } else if (entry.doses.isNotEmpty() || allDone) {
+                            StatusChip(
+                                status = if (allDone) DoseStatus.TAKEN else DoseStatus.SKIPPED,
+                                isRoutine = true
+                            )
+                        }
+                    }
+                }
+
+                if (goalTarget != null) {
+                    Spacer(Modifier.height(12.dp))
+                    RoutineGoalCounterRow(
+                        currentCount = totalGoalCount,
+                        targetCount = goalTarget,
+                        unit = med.dailyGoalUnit,
+                        canDecrement = extraCount > 0,
+                        accent = accent,
+                        onIncrement = onIncrementGoal,
+                        onDecrement = onDecrementGoal
+                    )
+                }
+
+                if (entry.doses.isNotEmpty()) {
+                    Spacer(Modifier.height(12.dp))
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.12f))
+                    Spacer(Modifier.height(10.dp))
+
+                    // All scheduled times for today: past/done greyed out, upcoming colored.
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        val nextUpId = nextUpcoming?.id
+                        entry.doses.forEach { slotDose ->
+                            val visual = classifyTimeSlot(slotDose, nextUpId, now)
+                            RoutineTimeChip(
+                                dose = slotDose,
+                                visual = visual,
+                                accent = accent,
+                                highlightColor = if (isNextDue) coral else accent,
+                                onClick = { onSlotClick(slotDose) }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RoutineTimeChip(
+    dose: DoseLog,
+    visual: TimeSlotVisual,
+    accent: Color,
+    highlightColor: Color,
+    onClick: () -> Unit
+) {
+    val bgColor: Color
+    val textColor: Color
+    val border: BorderStroke?
+    val bold: Boolean
+
+    when (visual) {
+        TimeSlotVisual.DONE -> {
+            bgColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f)
+            textColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f)
+            border = null
+            bold = false
+        }
+        TimeSlotVisual.PAST_OR_SKIPPED -> {
+            bgColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.48f)
+            textColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.52f)
+            border = null
+            bold = false
+        }
+        TimeSlotVisual.NEXT_UPCOMING -> {
+            bgColor = highlightColor.copy(alpha = 0.18f)
+            textColor = highlightColor
+            border = BorderStroke(1.2.dp, highlightColor.copy(alpha = 0.70f))
+            bold = true
+        }
+        TimeSlotVisual.UPCOMING -> {
+            bgColor = accent.copy(alpha = 0.13f)
+            textColor = accent
+            border = BorderStroke(1.dp, accent.copy(alpha = 0.30f))
+            bold = true
+        }
+    }
+
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(50),
+        color = bgColor,
+        border = border
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp)
+        ) {
+            if (visual == TimeSlotVisual.DONE) {
+                Icon(
+                    Icons.Outlined.Check,
+                    contentDescription = null,
+                    tint = textColor,
+                    modifier = Modifier.size(13.dp)
+                )
+                Spacer(Modifier.width(3.dp))
+            }
+            Text(
+                text = formatTime(dose),
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = if (bold) FontWeight.SemiBold else FontWeight.Normal,
+                color = textColor
+            )
         }
     }
 }
@@ -523,10 +1648,12 @@ private fun DoseList(
 private fun SwipeableDoseCard(
     dose: DoseLog,
     medication: Medication,
+    routineStreak: Int,
     isNextDue: Boolean,
     swipeRightAction: SwipeAction,
     swipeLeftAction: SwipeAction,
     onSwipeAction: (DoseLog, Medication, SwipeAction) -> Unit,
+    onQuickDone: () -> Unit,
     onClick: () -> Unit,
     onLongClick: () -> Unit
 ) {
@@ -538,7 +1665,7 @@ private fun SwipeableDoseCard(
         // Not swipeable, but still swallow horizontal drags so a swipe on a card
         // never changes the day (day swipe is for free space only).
         Box(Modifier.pointerInput(Unit) { detectHorizontalDragGestures { change, _ -> change.consume() } }) {
-            DoseCard(dose, medication, isNextDue, onClick, onLongClick)
+            DoseCard(dose, medication, routineStreak, isNextDue, onQuickDone, onClick, onLongClick)
         }
         return
     }
@@ -571,19 +1698,31 @@ private fun SwipeableDoseCard(
                     SwipeToDismissBoxValue.Settled -> SwipeAction.NONE to Alignment.Center
                 }
                 if (action != SwipeAction.NONE) {
-                    SwipeActionBackground(action = action, alignment = alignment)
+                    SwipeActionBackground(
+                        action = action,
+                        alignment = alignment,
+                        isRoutine = medication.isRoutine
+                    )
                 }
             }
         ) {
-            DoseCard(dose, medication, isNextDue, onClick, onLongClick)
+            DoseCard(dose, medication, routineStreak, isNextDue, onQuickDone, onClick, onLongClick)
         }
     }
 }
 
 @Composable
-private fun SwipeActionBackground(action: SwipeAction, alignment: Alignment) {
+private fun SwipeActionBackground(
+    action: SwipeAction,
+    alignment: Alignment,
+    isRoutine: Boolean
+) {
     val (color, icon, label) = when (action) {
-        SwipeAction.TAKEN -> Triple(SwipeTakenGreen, Icons.Outlined.CheckCircle, stringResource(R.string.action_taken))
+        SwipeAction.TAKEN -> Triple(
+            SwipeTakenGreen,
+            Icons.Outlined.CheckCircle,
+            stringResource(if (isRoutine) R.string.action_done else R.string.action_taken)
+        )
         SwipeAction.SNOOZE -> Triple(SwipeSnoozeAmber, Icons.Outlined.Snooze, stringResource(R.string.action_snooze))
         SwipeAction.SKIP -> Triple(SwipeSkipGray, Icons.Outlined.RemoveCircle, stringResource(R.string.action_skip))
         SwipeAction.NONE -> return
@@ -592,7 +1731,7 @@ private fun SwipeActionBackground(action: SwipeAction, alignment: Alignment) {
         contentAlignment = alignment,
         modifier = Modifier
             .fillMaxSize()
-            .clip(RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(22.dp))
             .background(color)
             .padding(horizontal = 24.dp)
     ) {
@@ -609,177 +1748,188 @@ private fun SwipeActionBackground(action: SwipeAction, alignment: Alignment) {
     }
 }
 
+/**
+ * Soft Aura Wellness card:
+ * - Pure elevated surface (`22.dp` rounded), warm coral spotlight border for the next-due item
+ * - Box photo (if set) or pastel-tinted circular icon avatar
+ * - Direct 1-tap "Aldım / Yaptım" pill on pending items for effortless check-off;
+ *   tapping anywhere else on the card opens the full action dialog (Snooze / Skip / Photo).
+ */
 @Composable
 private fun DoseCard(
     dose: DoseLog,
     medication: Medication,
+    routineStreak: Int,
     isNextDue: Boolean,
+    onQuickDone: () -> Unit,
     onClick: () -> Unit,
     onLongClick: () -> Unit
 ) {
     val accent = resolveMedicationColor(medication.colorHex)
+    val isDone = dose.status == DoseStatus.TAKEN
+    val actionable = dose.status == DoseStatus.PENDING || dose.status == DoseStatus.SNOOZED
+    val coral = MaterialTheme.colorScheme.tertiary
 
     Card(
-        // tap = action dialog, long-press = open medication detail.
-        // Quiet neutral surface + hairline; the next-due row gets a teal hairline,
-        // so status reads from the rail dot and chip, not from a tinted background.
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(22.dp),
         modifier = Modifier
             .fillMaxWidth()
             .combinedClickable(onClick = onClick, onLongClick = onLongClick),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        border = BorderStroke(
-            1.dp,
-            if (isNextDue) MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
-            else MaterialTheme.colorScheme.outline.copy(alpha = 0.20f)
-        )
+        elevation = CardDefaults.cardElevation(defaultElevation = if (isNextDue) 3.dp else 1.dp),
+        border = if (isNextDue) {
+            BorderStroke(1.5.dp, coral.copy(alpha = 0.78f))
+        } else {
+            BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.12f))
+        }
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(IntrinsicSize.Min)
-                .padding(start = 12.dp, end = 16.dp, top = 12.dp, bottom = 12.dp),
+                .padding(horizontal = 14.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Signature: each dose sits on the day's quiet time rail. The next dose
-            // still due is the one filled teal point — "you are here".
-            DoseRail(status = dose.status, isNextDue = isNextDue)
-            Spacer(Modifier.width(10.dp))
-
             // Box photo when available (far easier to recognize than color alone),
-            // otherwise the accent-tinted medication avatar.
-            val photo = rememberMedicationPhoto(medication.photoPath, displaySize = 48.dp)
+            // otherwise the soft pastel-tinted medication/routine icon circle.
+            val photo = rememberMedicationPhoto(medication.photoPath, displaySize = 50.dp)
             if (photo != null) {
                 Image(
                     bitmap = photo,
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
+                    alpha = if (isDone) 0.65f else 1f,
                     modifier = Modifier
-                        .size(48.dp)
+                        .size(50.dp)
                         .clip(CircleShape)
                 )
             } else {
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
-                        .size(48.dp)
+                        .size(50.dp)
                         .clip(CircleShape)
-                        .background(accent.copy(alpha = 0.18f))
+                        .background(accent.copy(alpha = if (isDone) 0.10f else 0.16f))
                 ) {
                     Icon(
-                        Icons.Outlined.Medication,
+                        RoutineCatalog.iconFor(medication),
                         contentDescription = null,
-                        tint = accent,
+                        tint = if (isDone) accent.copy(alpha = 0.55f) else accent,
                         modifier = Modifier.size(26.dp)
                     )
                 }
             }
+
             Spacer(Modifier.width(14.dp))
+
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    medication.name,
+                    text = medication.name,
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Medium
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textDecoration = if (isDone) TextDecoration.LineThrough else TextDecoration.None,
+                    color = if (isDone) MaterialTheme.colorScheme.onSurfaceVariant
+                    else MaterialTheme.colorScheme.onSurface
                 )
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = medication.dosageText(),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                Spacer(Modifier.height(3.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = medication.subtitleText(),
+                        style = MaterialTheme.typography.bodyMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    if (medication.isRoutine && routineStreak >= 2) {
+                        Spacer(Modifier.width(8.dp))
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                            ) {
+                                Icon(
+                                    Icons.Outlined.LocalFireDepartment,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(13.dp)
+                                )
+                                Spacer(Modifier.width(2.dp))
+                                Text(
+                                    text = stringResource(R.string.routine_streak_short, routineStreak),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
+                    }
+                }
             }
-            Spacer(Modifier.width(8.dp))
+
+            Spacer(Modifier.width(10.dp))
+
             Column(horizontalAlignment = Alignment.End) {
                 Text(
-                    formatTime(dose),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Medium,
+                    text = formatTime(dose),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
                     color = when {
-                        isNextDue -> MaterialTheme.colorScheme.primary
+                        isNextDue -> coral
                         dose.status == DoseStatus.PENDING -> MaterialTheme.colorScheme.onSurface
                         else -> MaterialTheme.colorScheme.onSurfaceVariant
                     }
                 )
-                if (dose.status != DoseStatus.PENDING) {
-                    Spacer(Modifier.height(4.dp))
-                    StatusChip(dose.status)
+                Spacer(Modifier.height(6.dp))
+                if (actionable) {
+                    val pillColor = if (isNextDue) coral else MaterialTheme.colorScheme.primary
+                    Surface(
+                        onClick = onQuickDone,
+                        shape = RoundedCornerShape(50),
+                        color = pillColor.copy(alpha = 0.15f)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                        ) {
+                            Icon(
+                                Icons.Outlined.Check,
+                                contentDescription = null,
+                                tint = pillColor,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text(
+                                text = stringResource(
+                                    if (medication.isRoutine) R.string.action_done else R.string.action_taken
+                                ),
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = pillColor
+                            )
+                        }
+                    }
+                } else {
+                    StatusChip(dose.status, isRoutine = medication.isRoutine)
                 }
             }
         }
     }
 }
 
-/**
- * One point on the day's dose rail: a hairline vertical line with a status dot.
- * The next-due dose is the emphasized filled teal point; past doses are filled in
- * their status color, doses still ahead are quiet outline dots.
- */
+/** Status as a quiet tonal pill: icon + word. Text labels are far clearer than icon-only for elderly users. */
 @Composable
-private fun DoseRail(status: DoseStatus, isNextDue: Boolean) {
-    val dotColor = when {
-        isNextDue -> MaterialTheme.colorScheme.primary
-        status == DoseStatus.TAKEN -> MaterialTheme.colorScheme.primary
-        status == DoseStatus.MISSED -> MaterialTheme.colorScheme.error
-        status == DoseStatus.SNOOZED -> MaterialTheme.colorScheme.tertiary
-        status == DoseStatus.SKIPPED -> MaterialTheme.colorScheme.outline
-        else -> MaterialTheme.colorScheme.onSurfaceVariant
-    }
-    val filled = isNextDue || status != DoseStatus.PENDING
-    Box(
-        modifier = Modifier
-            .width(16.dp)
-            .fillMaxHeight(),
-        contentAlignment = Alignment.Center
-    ) {
-        Box(
-            Modifier
-                .width(2.dp)
-                .fillMaxHeight()
-                .background(MaterialTheme.colorScheme.outline.copy(alpha = 0.30f))
-        )
-        when {
-            isNextDue -> Box(
-                modifier = Modifier
-                    .size(16.dp)
-                    .clip(CircleShape)
-                    .background(dotColor.copy(alpha = 0.22f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Box(
-                    Modifier
-                        .size(10.dp)
-                        .clip(CircleShape)
-                        .background(dotColor)
-                )
-            }
-            filled -> Box(
-                Modifier
-                    .size(10.dp)
-                    .clip(CircleShape)
-                    .background(dotColor)
-            )
-            else -> Box(
-                Modifier
-                    .size(10.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surface)
-                    .border(1.5.dp, dotColor, CircleShape)
-            )
-        }
-    }
-}
-
-/** Status as a quiet tonal chip: icon + word. Text labels are far clearer than icon-only for elderly users. */
-@Composable
-private fun StatusChip(status: DoseStatus) {
+private fun StatusChip(status: DoseStatus, isRoutine: Boolean = false) {
     data class ChipStyle(val color: Color, val icon: ImageVector, val label: String)
 
     val style = when (status) {
         DoseStatus.TAKEN -> ChipStyle(
             MaterialTheme.colorScheme.primary,
             Icons.Outlined.CheckCircle,
-            stringResource(R.string.history_status_taken)
+            stringResource(if (isRoutine) R.string.history_status_done else R.string.history_status_taken)
         )
         DoseStatus.MISSED -> ChipStyle(
             MaterialTheme.colorScheme.error,
@@ -802,10 +1952,10 @@ private fun StatusChip(status: DoseStatus) {
             stringResource(R.string.history_status_pending)
         )
     }
-    Surface(shape = RoundedCornerShape(8.dp), color = style.color.copy(alpha = 0.14f)) {
+    Surface(shape = RoundedCornerShape(50), color = style.color.copy(alpha = 0.14f)) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
         ) {
             Icon(style.icon, contentDescription = null, tint = style.color, modifier = Modifier.size(14.dp))
             Spacer(Modifier.width(4.dp))
@@ -822,10 +1972,15 @@ private fun DoseActionDialog(
     onTaken: () -> Unit,
     onSkip: () -> Unit,
     onSnooze: () -> Unit,
+    onReschedule: () -> Unit,
+    onSaveNote: (String) -> Unit,
     onUndo: () -> Unit,
+    onPauseTemporarily: () -> Unit,
     onOpenMedication: () -> Unit
 ) {
     val actionable = dose.status == DoseStatus.PENDING || dose.status == DoseStatus.SNOOZED
+    var noteText by remember(dose.id, dose.note) { mutableStateOf(dose.note.orEmpty()) }
+
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(medication.name, style = MaterialTheme.typography.titleLarge) },
@@ -838,9 +1993,31 @@ private fun DoseActionDialog(
                     Spacer(Modifier.height(12.dp))
                 }
                 Text(
-                    "${formatTime(dose)} · ${medication.dosageText()}",
+                    "${formatTime(dose)} · ${medication.subtitleText()}",
                     style = MaterialTheme.typography.bodyLarge
                 )
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    OutlinedTextField(
+                        value = noteText,
+                        onValueChange = { noteText = it.take(140) },
+                        placeholder = { Text(stringResource(R.string.dose_note_hint)) },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                    if (noteText.trim() != dose.note.orEmpty().trim()) {
+                        IconButton(onClick = { onSaveNote(noteText) }) {
+                            Icon(
+                                Icons.Outlined.Check,
+                                contentDescription = stringResource(R.string.dose_note_save),
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
+                }
             }
         },
         confirmButton = {
@@ -851,39 +2028,75 @@ private fun DoseActionDialog(
             ) {
                 if (actionable) {
                     Button(
-                        onClick = onTaken,
-                        modifier = Modifier.fillMaxWidth().height(52.dp)
+                        onClick = {
+                            if (noteText.trim() != dose.note.orEmpty().trim()) onSaveNote(noteText)
+                            onTaken()
+                        },
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth().height(50.dp)
                     ) {
                         Icon(Icons.Outlined.CheckCircle, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.action_taken), style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            stringResource(if (medication.isRoutine) R.string.action_done else R.string.action_taken),
+                            style = MaterialTheme.typography.titleMedium
+                        )
                     }
-                    FilledTonalButton(
-                        onClick = onSnooze,
-                        modifier = Modifier.fillMaxWidth().height(52.dp)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Icon(Icons.Outlined.Snooze, contentDescription = null)
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.action_snooze), style = MaterialTheme.typography.titleMedium)
+                        FilledTonalButton(
+                            onClick = onSnooze,
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.weight(1f).height(48.dp)
+                        ) {
+                            Icon(Icons.Outlined.Snooze, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text(stringResource(R.string.action_snooze))
+                        }
+                        OutlinedButton(
+                            onClick = onSkip,
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.weight(1f).height(48.dp)
+                        ) {
+                            Icon(Icons.Outlined.RemoveCircle, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text(stringResource(R.string.action_skip))
+                        }
                     }
                     OutlinedButton(
-                        onClick = onSkip,
-                        modifier = Modifier.fillMaxWidth().height(52.dp)
+                        onClick = onReschedule,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth().height(46.dp)
                     ) {
-                        Icon(Icons.Outlined.RemoveCircle, contentDescription = null)
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.action_skip), style = MaterialTheme.typography.titleMedium)
+                        Icon(Icons.Outlined.Schedule, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(stringResource(R.string.dose_action_reschedule))
                     }
                 } else {
                     FilledTonalButton(
                         onClick = onUndo,
-                        modifier = Modifier.fillMaxWidth().height(52.dp)
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth().height(50.dp)
                     ) {
                         Text(stringResource(R.string.dose_action_undo), style = MaterialTheme.typography.titleMedium)
                     }
                 }
+                OutlinedButton(
+                    onClick = onPauseTemporarily,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth().height(46.dp)
+                ) {
+                    Text(stringResource(R.string.med_pause_temp_button))
+                }
                 TextButton(onClick = onOpenMedication, modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(R.string.dose_action_open_med))
+                    Text(
+                        stringResource(
+                            if (medication.isRoutine) R.string.dose_action_open_routine
+                            else R.string.dose_action_open_med
+                        )
+                    )
                 }
             }
         },
@@ -919,3 +2132,14 @@ internal fun swipeDayDelta(totalDx: Float, thresholdPx: Float): Int = when {
 
 private fun formatTime(dose: DoseLog): String =
     dose.scheduledAt.atZone(ZoneId.systemDefault()).toLocalTime().format(TIME_FMT)
+
+private fun formatDurationShort(totalMinutes: Long): String {
+    val safe = totalMinutes.coerceAtLeast(1)
+    val h = safe / 60
+    val m = safe % 60
+    return when {
+        h > 0 && m > 0 -> "${h}h ${m}m"
+        h > 0 -> "${h}h"
+        else -> "${m}m"
+    }
+}

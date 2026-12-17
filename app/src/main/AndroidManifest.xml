@@ -145,6 +145,21 @@
             </intent-filter>
         </receiver>
 
+        <!-- Soft Aura Home Screen Widget -->
+        <receiver
+            android:name=".widget.MedAlarmWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.medalarm.app.widget.ACTION_MARK_TAKEN" />
+                <action android:name="com.medalarm.app.widget.ACTION_REFRESH" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_medalarm_info" />
+        </receiver>
+
     </application>
 
 </manifest>

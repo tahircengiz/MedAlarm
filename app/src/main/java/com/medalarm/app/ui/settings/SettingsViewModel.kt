@@ -88,6 +88,18 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch { settingsRepository.setLargeTextMode(enabled) }
     }
 
+    fun setQuietHoursEnabled(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setQuietHoursEnabled(enabled) }
+    }
+
+    fun setQuietHoursRange(startMinute: Int, endMinute: Int) {
+        viewModelScope.launch { settingsRepository.setQuietHoursRange(startMinute, endMinute) }
+    }
+
+    fun setVacationMode(enabled: Boolean, untilEpochDay: Long? = null) {
+        viewModelScope.launch { settingsRepository.setVacationMode(enabled, untilEpochDay) }
+    }
+
     fun confirmOemAutostart() {
         viewModelScope.launch { settingsRepository.setUserConfirmedOemAutostart(true) }
     }

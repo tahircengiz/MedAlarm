@@ -1,5 +1,13 @@
 package com.medalarm.app.domain.model
 
+enum class ItemKind {
+    /** Standard medication with dosage, unit, optional box photo, and stock tracking. */
+    MEDICATION,
+
+    /** Daily wellness routine (water, exercise, walk, stretch, meditation, custom). */
+    ROUTINE
+}
+
 /**
  * Unit of measurement for a medication. `OTHER` falls back to a free-text
  * label stored in [Medication.notes] — we don't add a column for a rare case.

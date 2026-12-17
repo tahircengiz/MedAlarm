@@ -19,12 +19,15 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Warning
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -35,6 +38,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -53,9 +57,12 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.medalarm.app.R
 import com.medalarm.app.domain.model.Medication
+import com.medalarm.app.domain.usecase.StockRunoutEstimate
 import com.medalarm.app.ui.common.localizedLabel
 import com.medalarm.app.ui.common.rememberMedicationPhoto
 import com.medalarm.app.ui.common.resolveMedicationColor
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 
 /**
  * Stock overview reached from the Home top bar: every active medication with its
@@ -72,12 +79,16 @@ fun StockScreen(
     var refillFor by remember { mutableStateOf<Medication?>(null) }
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.stock_screen_title)) },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background
+                ),
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.Outlined.ArrowBack, contentDescription = null)
+                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = null)
                     }
                 }
             )
@@ -107,6 +118,7 @@ fun StockScreen(
                 items(state.tracked, key = { "t-${it.id}" }) { med ->
                     StockRow(
                         medication = med,
+                        estimate = state.estimatesById[med.id],
                         onClick = { onOpenMedication(med.id) },
                         onRefill = { refillFor = med }
                     )
@@ -154,17 +166,23 @@ fun StockScreen(
 @Composable
 private fun StockRow(
     medication: Medication,
+    estimate: StockRunoutEstimate? = null,
     onClick: () -> Unit,
     onRefill: (() -> Unit)?
 ) {
     val accent = resolveMedicationColor(medication.colorHex)
     val low = medication.isLowStock()
 
-    Surface(
+    Card(
         onClick = onClick,
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        border = if (low) BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.45f)) else null,
+        shape = RoundedCornerShape(22.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = if (low) 2.dp else 1.dp),
+        border = BorderStroke(
+            width = if (low) 1.5.dp else 1.dp,
+            color = if (low) MaterialTheme.colorScheme.error.copy(alpha = 0.6f)
+            else MaterialTheme.colorScheme.outline.copy(alpha = 0.14f)
+        ),
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
@@ -219,6 +237,23 @@ private fun StockRow(
                         style = MaterialTheme.typography.bodyMedium,
                         color = if (low) MaterialTheme.colorScheme.error
                                 else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                if (estimate != null) {
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = if (estimate.daysRemaining <= 0) {
+                            stringResource(R.string.stock_out_today)
+                        } else {
+                            stringResource(
+                                R.string.stock_days_left,
+                                estimate.daysRemaining,
+                                estimate.estimatedDepletionDate.format(STOCK_DATE_FMT)
+                            )
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (low) MaterialTheme.colorScheme.error
+                                else MaterialTheme.colorScheme.primary
                     )
                 }
             }
@@ -281,6 +316,8 @@ private fun RefillDialog(
         }
     )
 }
+
+private val STOCK_DATE_FMT: DateTimeFormatter = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
 
 private fun Float.toCleanString(): String =
     if (this % 1f == 0f) this.toInt().toString() else this.toString()

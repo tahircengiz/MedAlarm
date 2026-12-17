@@ -129,6 +129,25 @@ interface DoseLogDao {
     """)
     suspend fun deleteFuturePending(medId: Long, after: Long)
 
+    /** Actionable (PENDING/SNOOZED) doses from [fromInclusive] onwards — used when
+     *  pausing a medication so today's un-taken doses are cleanly cleared without
+     *  touching TAKEN/SKIPPED/MISSED history. */
+    @Query("""
+        SELECT * FROM dose_logs
+        WHERE medicationId = :medId
+          AND status IN ('PENDING', 'SNOOZED')
+          AND scheduledAt >= :fromInclusive
+    """)
+    suspend fun getActionableFrom(medId: Long, fromInclusive: Long): List<DoseLogEntity>
+
+    @Query("""
+        DELETE FROM dose_logs
+        WHERE medicationId = :medId
+          AND status IN ('PENDING', 'SNOOZED')
+          AND scheduledAt >= :fromInclusive
+    """)
+    suspend fun deleteActionableFrom(medId: Long, fromInclusive: Long)
+
     /** Every dose row — used by the one-time de-dup heal to collapse duplicate slots
      *  created by the pre-fix resurrection bug. */
     @Query("SELECT * FROM dose_logs")
@@ -136,4 +155,24 @@ interface DoseLogDao {
 
     @Query("DELETE FROM dose_logs WHERE id IN (:ids)")
     suspend fun deleteByIds(ids: List<Long>)
+
+    /** Moves a single dose to a new time (today's one-off reschedule) without altering the schedule. */
+    @Query("""
+        UPDATE dose_logs
+        SET scheduledAt = :scheduledAt, status = 'PENDING', snoozeUntil = NULL, snoozeCount = 0
+        WHERE id = :id
+    """)
+    suspend fun reschedule(id: Long, scheduledAt: Long)
+
+    /** Attaches or clears a short note on a specific dose log. */
+    @Query("UPDATE dose_logs SET note = :note WHERE id = :id")
+    suspend fun updateNote(id: Long, note: String?)
+
+    /** All TAKEN doses whose actionAt (or scheduledAt fallback) is at or after [sinceMillis]. */
+    @Query("""
+        SELECT * FROM dose_logs
+        WHERE status = 'TAKEN' AND COALESCE(actionAt, scheduledAt) >= :sinceMillis
+        ORDER BY COALESCE(actionAt, scheduledAt) DESC
+    """)
+    suspend fun findTakenSince(sinceMillis: Long): List<DoseLogEntity>
 }

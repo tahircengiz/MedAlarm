@@ -22,7 +22,9 @@ class NotificationHelper @Inject constructor(
         doseLog: DoseLog,
         medication: Medication,
         snoozeButtonEnabled: Boolean,
-        reAlert: Boolean = false
+        reAlert: Boolean = false,
+        quietHoursActive: Boolean = false,
+        goalProgressLabel: String? = null
     ) {
         val notifId = notificationIdFor(doseLog.id)
 
@@ -52,20 +54,48 @@ class NotificationHelper @Inject constructor(
             doseLog.id, notifId, AlarmIntents.ACTION_DOSE_SKIP, requestSuffix = 3
         )
 
-        val title = medication.name
-        val text = buildString {
-            append(formatDosage(medication))
-            medication.notes?.takeIf { it.isNotBlank() }?.let { append(" — ").append(it) }
+        val isRoutine = medication.isRoutine
+        val title = if (isRoutine && !goalProgressLabel.isNullOrBlank()) {
+            "${medication.name} · $goalProgressLabel"
+        } else {
+            medication.name
+        }
+        val text = if (isRoutine) {
+            medication.notes?.takeIf { it.isNotBlank() }
+                ?: context.getString(R.string.routine_reminder_body)
+        } else {
+            buildString {
+                append(formatDosage(medication))
+                medication.notes?.takeIf { it.isNotBlank() }?.let { append(" — ").append(it) }
+            }
         }
 
-        val builder = NotificationCompat.Builder(context, NotificationChannels.ID_MEDICATION_ALARM)
+        val channelId = NotificationChannels.channelIdFor(medication, quietHoursActive)
+        val isSilent = channelId == NotificationChannels.ID_ROUTINE_SILENT
+        val primaryActionLabel = if (isRoutine) {
+            context.getString(R.string.action_done)
+        } else {
+            context.getString(R.string.action_taken)
+        }
+
+        val builder = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
             .setContentTitle(title)
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setContentIntent(tapIntent)
-            .setCategory(NotificationCompat.CATEGORY_ALARM)
-            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setCategory(
+                if (isRoutine) NotificationCompat.CATEGORY_REMINDER
+                else NotificationCompat.CATEGORY_ALARM
+            )
+            .setPriority(
+                when {
+                    isSilent -> NotificationCompat.PRIORITY_LOW
+                    isRoutine -> NotificationCompat.PRIORITY_DEFAULT
+                    else -> NotificationCompat.PRIORITY_MAX
+                }
+            )
+            .setSilent(isSilent)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             // Don't auto-dismiss on tap — only an explicit action clears it.
             // Deliberately NOT setOngoing(true): ongoing notifications are never
@@ -75,7 +105,7 @@ class NotificationHelper @Inject constructor(
             .setAutoCancel(false)
             .setWhen(System.currentTimeMillis())
             .setShowWhen(true)
-            .addAction(0, context.getString(R.string.action_taken), takenPi)
+            .addAction(0, primaryActionLabel, takenPi)
             .addAction(0, context.getString(R.string.action_skip), skipPi)
 
         if (snoozeButtonEnabled) {
